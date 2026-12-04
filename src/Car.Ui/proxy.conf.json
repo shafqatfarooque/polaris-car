@@ -1,0 +1,1 @@
+﻿{"/api":{"target":"https://localhost:7443","secure":false},"/auth":{"target":"https://localhost:7443","secure":false},"/health":{"target":"https://localhost:7443","secure":false}}
