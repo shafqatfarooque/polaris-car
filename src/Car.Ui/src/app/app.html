@@ -1,0 +1,59 @@
+﻿<div class="app-shell">
+ <header><a class="brand" href="/">CAR<span>QUALITY WORKSPACE</span></a><div class="session">@if(api.user(); as user){<span>{{user.displayName}}</span><button class="ghost" (click)="logout()">Sign out</button>}@else{<span>Local development application</span>}</div></header>
+ <main>
+  @if(error()){<div class="alert error" role="alert">{{error()}} @if(selected(); as c){<button (click)="open(c.id)">Reload CAR</button>}</div>}
+  @if(message()){<div class="alert success" role="status">{{message()}}</div>}
+  @if(busy()){<p role="status" class="busy">Working…</p>}
+  @if(!api.user()){
+   <section class="login"><p class="eyebrow">CORRECTIVE ACTION REQUESTS</p><h1>Accountable action.<br>Verified resolution.</h1><p>Sign in with a locally provisioned synthetic account. Your roles determine the actions available.</p>
+    <form #loginForm="ngForm" (ngSubmit)="login()"><label for="username">Username</label><input id="username" name="username" [(ngModel)]="username" required autocomplete="username"><label for="password">Password</label><input id="password" type="password" name="password" [(ngModel)]="password" required autocomplete="current-password"><button [disabled]="loginForm.invalid||busy()">Sign in</button></form>
+    <p class="hint">No public registration. Credentials are provisioned outside source control.</p>
+   </section>
+  }@else{
+   <div class="page-heading"><div><p class="eyebrow">MANUFACTURING QUALITY</p><h1>Corrective action requests</h1><p>From first containment to a verified fix.</p></div><div><button class="secondary" (click)="refresh()" [disabled]="busy()">Refresh</button> @if(canCreate()){<button (click)="newCar()">+ New CAR</button>}</div></div>
+   @if(summary(); as s){<section class="metrics" aria-label="Dashboard"><div><span>Total CARs</span><strong>{{s.total}}</strong></div><div class="risk"><span>Overdue</span><strong>{{s.overdue}}</strong></div>@for(item of s.byStatus;track item.status){<div><span>{{label(item.status)}}</span><strong>{{item.count}}</strong></div>}</section><div class="severity-summary">Severity: @for(item of s.bySeverity;track item.severity){<span>{{item.severity}} <b>{{item.count}}</b></span>}<small>As of {{s.today}}</small></div>}
+   <section class="panel"><h2>CAR register</h2><form class="filters" (ngSubmit)="page=1;load()">
+    <label>Search<input name="search" [(ngModel)]="filter.search" placeholder="Number, title, part"></label>
+    <label>Status<select name="status" [(ngModel)]="filter.status"><option value="">All</option>@for(s of statuses;track s){<option [value]="s">{{label(s)}}</option>}</select></label>
+    <label>Severity<select name="severity" [(ngModel)]="filter.severity"><option value="">All</option>@for(s of severities;track s){<option>{{s}}</option>}</select></label>
+    <label>Plant<select name="plant" [(ngModel)]="filter.plant"><option value="">All plants</option><option>Acme Rockets - Plant 1</option><option>Acme Rockets - Plant 2</option></select></label>
+    <label>Owner<select name="owner" [(ngModel)]="filter.owner"><option value="">All owners</option>@for(p of owners();track p.id){<option [value]="p.id">{{p.displayName}}</option>}</select></label>
+    <label>Due<select name="overdue" [(ngModel)]="filter.overdue"><option value="">All</option><option value="true">Overdue only</option></select></label>
+    <label>Sort<select name="sort" [(ngModel)]="filter.sort"><option value="created">Newest</option><option value="due">Due date</option></select></label><button class="secondary" [disabled]="busy()">Apply</button>
+   </form><div class="table-scroll"><table><thead><tr><th>CAR / issue</th><th>Severity</th><th>Status</th><th>Owner</th><th>Due</th><th></th></tr></thead><tbody>@for(c of cars();track c.id){<tr><td><strong>{{c.number}}</strong><br>{{c.title}}</td><td>{{c.severity}}</td><td><span class="badge">{{label(c.status)}}</span></td><td>{{name(c.ownerId)}}</td><td>{{c.dueDate||'Not assigned'}}</td><td><button class="link" (click)="open(c.id)">View</button></td></tr>}@empty{<tr><td colspan="6">No CARs match these filters.</td></tr>}</tbody></table></div><div class="pagination"><span>{{total()}} records · Page {{page}}</span><div><button class="secondary" (click)="changePage(-1)" [disabled]="page===1||busy()">Previous</button> <button class="secondary" (click)="changePage(1)" [disabled]="page*size>=total()||busy()">Next</button></div></div></section>
+   @if(creating()||selected()){
+    <section class="panel detail"><div class="page-heading"><div><p class="eyebrow">{{selected()?.number||'NEW REQUEST'}}</p><h2>{{selected()?label(selected()!.status):'Create a Draft'}}</h2></div><button class="ghost dark" (click)="creating.set(false);selected.set(null)">Close detail</button></div>
+     @if(creating()||selected()?.canEditDraft){
+      <form #draftForm="ngForm" (ngSubmit)="saveDraft()" class="draft-form">
+       <label class="wide">Title<input name="title" [(ngModel)]="fields.title" required maxlength="200"></label>
+       <label class="wide">Description<textarea name="description" [(ngModel)]="fields.description" required maxlength="4000" rows="3"></textarea></label>
+       <label>Source<select name="source" [(ngModel)]="fields.source">@for(s of sources;track s){<option>{{s}}</option>}</select></label>
+       <label>Severity<select name="severity" [(ngModel)]="fields.severity">@for(s of severities;track s){<option>{{s}}</option>}</select></label>
+       <label>Plant<input name="carPlant" [(ngModel)]="fields.plant" required maxlength="150"></label><label>Line<input name="line" [(ngModel)]="fields.line" maxlength="100"></label>
+       <label>Part number<input name="partNumber" [(ngModel)]="fields.partNumber" maxlength="100"></label><label>Due date<input name="dueDate" type="date" [(ngModel)]="fields.dueDate"></label>
+       <label>Assigned owner<select name="assignedOwner" [(ngModel)]="fields.ownerId"><option value="">Unassigned</option>@for(p of owners();track p.id){<option [value]="p.id">{{p.displayName}}</option>}</select></label>
+       <label>Approver<select name="approver" [(ngModel)]="fields.approverId"><option value="">Unassigned</option>@for(p of approvers();track p.id){<option [value]="p.id">{{p.displayName}}</option>}</select></label>
+       <div class="wide"><button [disabled]="draftForm.invalid||busy()">Save Draft</button><span class="hint"> Save assignments before opening. Due date must be today or later when opened.</span></div>
+      </form>
+     }
+     @if(selected(); as c){
+      @if(!c.canEditDraft){<h3>{{c.title}}</h3><p class="long-text">{{c.description}}</p><dl><dt>Plant / line</dt><dd>{{c.plant}} / {{c.line||'—'}}</dd><dt>Source / severity</dt><dd>{{c.source}} / {{c.severity}}</dd><dt>Owner / approver</dt><dd>{{name(c.ownerId)}} / {{name(c.approverId)}}</dd><dt>Due</dt><dd>{{c.dueDate||'Not assigned'}}</dd></dl>}
+      <div class="work-grid"><div><h3>Work and verification</h3><ul class="work-notes"><li><b>Containment:</b> {{c.containmentAction||'Not recorded'}}</li><li><b>Root cause:</b> {{c.rootCause||'Not recorded'}}</li><li><b>Action plan:</b> {{c.correctiveActionPlan||'Not recorded'}}</li><li><b>Verification:</b> {{c.verificationNotes||'Not recorded'}}</li></ul>
+       @if(canRecord(c)){<label for="stage">{{label(workField(c))}}</label><textarea id="stage" [(ngModel)]="stageText" maxlength="4000" rows="3"></textarea><button (click)="saveWork()" [disabled]="busy()||!stageText.trim()">Record work</button>}
+       @if(!final(c)){<label for="reason">Reason for rejection / cancellation</label><textarea id="reason" [(ngModel)]="reason" maxlength="4000" rows="2"></textarea><div class="actions">@for(action of c.allowedActions;track action){<button [class.danger]="action==='Cancelled'" (click)="move(action)" [disabled]="busy()||((action==='Cancelled'||(c.status==='Verification'&&action==='CorrectiveAction'))&&!reason.trim())">{{action==='CorrectiveAction'&&c.status==='Verification'?'Reject to corrective action':'Move to '+label(action)}}</button>}</div><p class="hint">Record required stage evidence first to enable the next transition.</p>}
+       @if(c.canReassign){<label>Reassign owner<select [(ngModel)]="newOwner">@for(p of owners();track p.id){<option [value]="p.id">{{p.displayName}}</option>}</select></label><button class="secondary" (click)="reassign()" [disabled]="busy()||newOwner===c.ownerId">Reassign</button>}
+      </div><div><h3>Evidence</h3><p class="hint">25 MB per file · 20 active files · validated content · private storage</p>
+       @if(c.canUpload){<label for="evidence">Add evidence</label><input id="evidence" type="file" accept=".jpg,.jpeg,.png,.heic,.pdf,.docx,.xlsx,.pptx,.txt,.csv" (change)="upload($event)" [disabled]="busy()">}
+       @if(progress()!==null){<label for="upload-progress">Upload {{progress()}}%</label><progress id="upload-progress" max="100" [value]="progress()"></progress>}
+       @for(file of evidence();track file.id){<article class="evidence"><strong>{{file.originalName}}</strong><p class="hint">{{file.sizeBytes}} bytes · {{name(file.uploadedBy)}} · {{file.uploadedAtUtc|date:'medium'}}</p><button class="secondary" (click)="download(file)" [disabled]="busy()">Download</button> @if(file.canRemove&&!final(c)){<button class="link" (click)="remove(file)" [disabled]="busy()">Remove</button>}</article>}@empty{<p>No evidence attached.</p>}
+       @if(final(c)){<p class="hint">Final CAR: evidence is read-only.</p>}
+      </div></div>
+      @if(!final(c)){<h3>Add a comment</h3><label for="comment">Comment</label><textarea id="comment" [(ngModel)]="comment" maxlength="4000" rows="2"></textarea><button class="secondary" (click)="addComment()" [disabled]="busy()||!comment.trim()">Add comment</button>}
+      <h3>Audit timeline</h3><p class="hint">Read-only · newest first · server-recorded actor and time</p>
+      @for(entry of history();track entry.id){<article class="history"><strong>{{label(entry.action)}}</strong><span class="hint"> {{entry.occurredAtUtc|date:'medium'}} · {{name(entry.actorId)}}</span>@if(entry.comment){<p class="long-text">{{entry.comment}}</p>}<details><summary>View recorded values</summary><div class="audit-values"><div><b>Before</b><pre>{{entry.oldValue||'No previous value'}}</pre></div><div><b>After</b><pre>{{entry.newValue||'No new value'}}</pre></div></div></details></article>}
+     }
+    </section>
+   }
+  }
+ </main><footer>CAR · Local quality workspace · Synthetic data only</footer>
+</div>

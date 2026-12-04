@@ -13,3 +13,5 @@
 tmp/
 .local/
 artifacts/
+
+src/Car.Api/wwwroot/
