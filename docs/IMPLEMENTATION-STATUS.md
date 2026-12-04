@@ -1,14 +1,19 @@
-﻿# Implementation status
+# Implementation status
 
 Verified 4 December 2026:
 
-- .NET10 backend builds; SQLServer migration applied and20 supplied snapshots imported without notifications.
-- Angular production build passes (minor CSS-budget warning remains).
-- 110 automated tests pass: domain workflow/notification/file rules, encrypted storage, endpoint authentication/no-role security.
-- HTTPS JWT login, list/dashboard and full role-based SQLServer workflow verified through HTTP.
-- Idempotent create, no-role403, wrong-role403, final-state409 and history checked against the running app.
-- Draft PR1 foundation, PR2 implementation and PR3 security are pushed; human reviews/merges pending.
+- .NET 10 backend: 136 automated tests pass (Release), including workflow, role security, login throttling, encrypted file roundtrip, tamper/truncation rejection, exact 25 MiB and oversized streams, encrypted seeks, Office validation, Teams safe card and destination checks.
+- Angular production build passes without warnings. Official Polaris logo stored locally. Clean standalone login; dashboard navigation is rendered only after authentication.
+- Browser checks pass in headless Microsoft Edge with the trusted development certificate: login, dashboard, status filtering, creation form, mobile overflow, and no runtime exceptions.
+- Live SQL Server role workflow passed again: create, idempotent repeat, Open through Closed, work fields, history, no-role and wrong-role denials, final-state rejection. Latest synthetic CAR is CAR-2026-0022.
+- SQL Server `.\SQLEXPRESS`, database `PolarisCar`: 22 CARs, 12 users, 42 audit rows.
+- Frontend and backend share https://localhost:7443 . Certificate trust completed.
+- Upload rollback discards stored objects on rejection or failed database persistence. Office ZIP validation reads seekable encrypted chunks without plaintext staging or whole-upload buffering in the API path.
+- Official Microsoft 365 Agents SDK Teams adapter implemented, disabled until approved test resources are configured. ACS and Application Insights adapters remain configuration-dependent.
+- Floating backend packages pinned; NuGet lock files generated.
 
-Running: https://localhost:7443 . See RUN-LOCAL.md. Valid development certificate needs user trust approval.
+External resources are unavailable, as confirmed by the user. No actual email, Teams delivery, or telemetry claimed. See EXTERNAL-SERVICE-SETUP.md and LOCAL-SERVICES.md.
 
-Incomplete requirements: Teams SDK adapter; approved ACS email and Application Insights setup and real-delivery checks; comprehensive attachment validation/count/size/race tests; browser interaction/accessibility checks; reminder/outbox integration tests. Domain tests alone are not full acceptance. No hosted deployment or live test sends performed.
+Remaining acceptance gaps: deeper image/PDF/HEIC content parsing; comprehensive attachment endpoint/count/concurrency testing; reminder/outbox database integration tests; live SDK authentication/provider verification; human review and merge. This is a working local application, not full briefing compliance or a production release.
+
+Account administrator screen implemented and verified through browser user creation. Three named users now have readable local demo passwords. Administrator cannot grant its own permission through HTTP; ordinary CAR roles receive403 on account-management routes.

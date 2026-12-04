@@ -15,7 +15,7 @@ Trust the local certificate through the standard developer command if your brows
 dotnet dev-certs https --trust
 ```
 
-Synthetic usernames: initiator-a@acme.test, owner-a@acme.test, approver-a@acme.test (also b/c aliases from seed). The generated demo password is stored locally as Bootstrap:Password in User Secrets, not Git. To view it on your own terminal:
+Named logins: alex.morgan@acme.test (Initiator), sam.taylor@acme.test (Owner), jordan.lee@acme.test (Approver). Their private password is in `.local/NAMED-USER-ACCESS.txt`. Original seed aliases remain available. The generated demo password is stored locally as Bootstrap:Password in User Secrets, not Git. To view it on your own terminal:
 
 ```powershell
 dotnet user-secrets list --project src/Car.Api
@@ -44,13 +44,19 @@ Build frontend: cd src/Car.Ui; npm ci; npm run build. Output goes to Car.Api/www
 ## Verified on this machine
 
 - .NET10.0.404 solution builds without warnings/errors.
-- 101 domain tests pass.
+- 132 automated tests pass (Release).
 - SQL Server PolarisCar migration applied; 20 snapshots imported with seed-import history and no notification sends.
 - HTTPS login returns JWT; protected me/list/dashboard return 200.
 - Anonymous existing and unknown /api paths return 401.
 
-## Remaining gaps — not full PDF completion
+## Current local access
 
-Teams SDK sender is not implemented; messages stay queued. ACS email adapter and Application Insights need approved configuration and actual delivery/telemetry verification. Certificate trust requires user approval. Automated API/browser, comprehensive file-content and boundary testing remain incomplete. Invalid content may leave inaccessible encrypted orphan files; cleanup needs completion before claiming full attachment acceptance. Do not treat a prefix check as full file validation or use this as a production release.
+Frontend and backend: https://localhost:7443 . SQL Server: `.\SQLEXPRESS`, Windows authentication, database `PolarisCar`. See [local services](docs/LOCAL-SERVICES.md).
 
-PRs contain AI-generated code and require human review. No fabricated timestamps/reviews. All deployment remains local.
+The HTTPS development certificate is now trusted. The clean login uses the official Polaris logo. Named demo access is in the ignored local files `.local/NAMED-USER-ACCESS.txt` and `.local/DEMO-ACCESS.txt`; this avoids displaying the JWT signing key. CAR creation stays behind sign-in.
+
+## Remaining verification
+
+Teams SDK adapter is implemented but disabled without approved resources. ACS, Teams and Application Insights require approved configuration and real provider verification; the user confirmed resources are unavailable. See [external setup](docs/EXTERNAL-SERVICE-SETUP.md). Deeper file-content validation and broader attachment/reminder/outbox integration tests remain. Upload rollback cleanup is implemented and encrypted stream boundary/tamper/seek tests pass. See [actual implementation status](docs/IMPLEMENTATION-STATUS.md).
+
+PRs contain AI-assisted code and require human review. No fabricated timestamps/reviews. Deployment remains local.
