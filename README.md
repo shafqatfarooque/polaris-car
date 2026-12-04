@@ -83,3 +83,5 @@ Deeper file-content validation, broader SQL endpoint/outbox/reminder tests, exte
 See [run guide](RUN-LOCAL.md), [local services](docs/LOCAL-SERVICES.md), and [actual status](docs/IMPLEMENTATION-STATUS.md). Sensitive changes require actual second-person review. This repository contains AI-assisted implementation; no approval or merge is fabricated.
 
 Account administration is now available to the separately provisioned `admin@acme.test` account. See [account management](docs/ACCOUNT-MANAGEMENT.md). Local readable demo passwords are in the ignored access files, not this repository.
+
+Source layout and dependency boundaries: [monolithic architecture](docs/ARCHITECTURE.md). The dashboard now fills the browser window and uses larger, consistent typography.
