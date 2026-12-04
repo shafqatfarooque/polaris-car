@@ -1,0 +1,246 @@
+POLARIS CAR — PRESENTATION DRAFT
+Corrective Action Request Management
+Suggested duration: 7–10 minutes, followed by a live demonstration
+Prepared: 4 December 2026
+
+SLIDE 1 — THE PRODUCT
+Title: Polaris Corrective Action Requests
+
+On screen:
+• Report a manufacturing quality issue.
+• Assign responsibility and record corrective action.
+• Verify the outcome with evidence and an audit history.
+
+Say:
+“This application manages a quality issue from the initial report through
+investigation and verification. Every request has an accountable owner,
+an approver, a due date and a traceable history.”
+
+
+SLIDE 2 — THE PROBLEM AND THE WORKFLOW
+
+On screen:
+Draft → Open → Containment → Root Cause Analysis → Corrective Action
+→ Verification → Closed
+
+• Verification can return to Corrective Action with a reason.
+• An approver can cancel a nonfinal request with a reason.
+• Closed and Cancelled requests are read-only.
+
+Say:
+“A request cannot jump freely between stages. Each transition checks the
+user’s role, assignment and required information. This keeps the record
+complete before work moves to the next person.”
+
+
+SLIDE 3 — WHO DOES WHAT
+
+On screen:
+Initiator — Alex Morgan
+Creates a request, edits the Draft, assigns an owner and approver, and opens it.
+Sees requests Alex initiated.
+
+Owner — Sam Taylor
+Works on assigned requests, records containment, root cause and corrective
+action, and submits work for verification.
+
+Approver — Jordan Lee
+Reviews requests, records verification, closes or returns work, cancels
+with a reason and reassigns owners. Has oversight of all CARs.
+
+Account administrator
+Creates and lists business users. Has no implicit access to CAR workflows.
+
+Say:
+“Administration is separate from business approval. Hiding a button is not
+our security boundary: the API also checks permissions and record access.”
+
+
+SLIDE 4 — TECHNOLOGIES WE USE
+
+On screen:
+Angular 22 + TypeScript
+Forms, role-specific work queues, request lists, modal details and upload progress.
+
+ASP.NET Core 10 + C#
+HTTPS API, authentication, authorization, request validation and background jobs.
+
+Entity Framework Core 10 + SQL Server
+Relational persistence, migrations, transactions and optimistic concurrency.
+
+ASP.NET Core Identity + Data Protection
+Password hashing, account lockout, protected sessions and encrypted evidence.
+
+xUnit + Playwright
+Automated backend checks and real browser workflow verification.
+
+Say:
+“Angular handles the browser experience. ASP.NET Core enforces the business
+rules. EF Core maps our data to SQL Server. The application can run locally
+without Azure resources or Docker.”
+
+
+SLIDE 5 — ARCHITECTURE AND PROJECT STRUCTURE
+
+On screen:
+Browser / Angular
+    ↓ HTTPS
+Car.Api — controllers, authentication and HTTP responses
+    ↓
+Car.Application — CAR services, contracts and persistence/identity ports
+    ↓
+Car.Domain — entities, workflow, role rules and evidence rules
+
+Car.Infrastructure implements the ports:
+SQL Server / EF Core · Identity · private file storage · notification providers
+
+Say:
+“This is a layered monolith, not a microservice deployment. We separate
+business rules from infrastructure so changes are easier to explain and
+test. The API is the executable host. In a production build, it also serves
+the compiled Angular frontend.”
+
+
+SLIDE 6 — DATA, CONSISTENCY AND AUDIT
+
+On screen:
+Cars — current request and workflow fields
+CarHistory — recorded changes, actors and timestamps
+Attachments — evidence metadata and soft deletion
+NotificationOutbox — queued delivery and retry state
+IdempotencyRecords — duplicate-create protection
+ASP.NET Identity tables — accounts and role membership
+
+• SQL rowversion detects conflicting updates.
+• Transactions keep related data changes together.
+• Audit records capture field changes and status transitions.
+
+Say:
+“If two users work on an older version, the later save is rejected instead
+of silently overwriting the first change. The user can reload the latest
+record. An idempotency key also prevents a repeated create request from
+creating duplicate CARs.”
+
+
+SLIDE 7 — THE USER EXPERIENCE
+
+On screen:
+• Initiator queue: drafts to complete and submit.
+• Owner queue: assigned investigations and corrective actions.
+• Approver queue: requests ready for verification.
+• Continue draft, Continue work and Review open the relevant request.
+• Request tabs show their own lists; the guide explains each workflow stage.
+
+Say:
+“The dashboard answers ‘What do I need to do next?’ rather than repeating
+the same metrics on every tab. Queue results are filtered on the server.
+The guide names the responsible role and the information needed at each stage.”
+
+
+SLIDE 8 — SECURITY AND EVIDENCE
+
+On screen:
+• HTTPS and Secure, HttpOnly browser session cookies.
+• Eight-hour sliding inactivity expiry; page refresh restores the session.
+• Account status, role changes and security-stamp changes invalidate sessions.
+• JWT validation remains available for API clients.
+• Evidence: 20 MiB per file; 20 active files per request.
+• Private encrypted storage; authorized downloads and audited soft deletion.
+
+Say:
+“Files are not exposed as public static URLs. The API checks access before
+download. Browser session credentials are not stored in localStorage.
+Passwords and provider credentials stay out of Git.”
+
+Presenter note:
+20 MiB means 20,971,520 bytes. Existing file-content validation has further
+hardening work; do not describe it as antivirus or malware scanning.
+
+
+SLIDE 9 — NOTIFICATIONS AND INTEGRATIONS
+
+On screen:
+• Workflow events create transactional outbox records.
+• A background worker attempts delivery and retries failures.
+• ACS email is the default provider.
+• Gmail SMTP is an optional Development-only test provider using STARTTLS.
+• Microsoft 365 Agents SDK provides the Teams adapter.
+• Application Insights can be enabled through approved configuration.
+
+Say:
+“Saving business work does not depend on an email service being available.
+The notification is queued and sent separately. Gmail testing redirects
+all email to one approved test inbox and stays disabled until explicitly
+enabled. External delivery has not been verified without real credentials.”
+
+Presenter note:
+SMTP acceptance is not proof of inbox delivery. Retry delivery can produce
+duplicates after an ambiguous network failure. Do not claim exactly-once email.
+
+
+SLIDE 10 — ERROR HANDLING AND RECOVERY
+
+On screen:
+• Connection failure: explain service availability and offer Check connection.
+• Invalid credentials: keep the user on sign-in with a clear message.
+• Missing permission: explain restricted access.
+• Conflicting save: retain form input and offer an explicit reload.
+• Invalid or oversized upload: explain the accepted input and 20 MB limit.
+• Too many attempts: ask the user to wait.
+• API failures use safe problem responses with a trace identifier.
+
+Say:
+“A 502 means the frontend could not reach the backend; it does not mean
+the password was wrong. We preserve entered data and provide a recovery
+action. We do not automatically replay failed saves, because the server
+may already have committed the change.”
+
+
+SLIDE 11 — LIVE DEMONSTRATION
+
+On screen:
+1. Alex: create a CAR with a meaningful issue title and description.
+2. Assign Sam as owner, Jordan as approver and a valid due date.
+3. Save the Draft, attach evidence and open the request.
+4. Sam: record containment, root cause and corrective action; submit for review.
+5. Jordan: record verification and close, or return for correction with a reason.
+6. Show history, evidence access and the final read-only state.
+7. Show that admin can manage users but cannot use CAR workflows.
+
+Say:
+“We will use the same request across all three roles so the handoffs are
+visible. We will also show one denied action, rather than demonstrating
+only the successful path.”
+
+Presenter checklist:
+• Run scripts/start-dev.ps1 and wait for backend readiness.
+• Open https://localhost:4200, or use the built app on HTTPS7443.
+• Keep passwords in .local/LOGIN-QUICK.txt; never put them on slides.
+• Use a new, clearly synthetic demonstration record.
+• Do not enable Gmail unless you intend to send eligible queued test mail.
+
+
+SLIDE 12 — VERIFICATION AND REMAINING WORK
+
+On screen:
+Verified locally:
+• 170 automated backend tests passed.
+• 6 frontend error-mapping tests passed.
+• Angular production build passed.
+• Three-role workflow, scoped work queues and unauthorized access checks.
+• Browser login, session restoration, upload/download and 20 MiB boundary.
+• Browser connection errors, recovery, conflict input preservation and logout failure.
+
+Remaining before production acceptance:
+• Configure and verify real notification delivery and telemetry.
+• Deepen file-content validation and broader database/notification integration tests.
+• Complete deployment preparation and human security/acceptance review.
+
+Say:
+“We have a functioning local application with verified workflows and error
+recovery. These checks do not make it production-certified. Provider setup,
+additional hardening and human acceptance remain explicit next steps.”
+
+Development disclosure:
+AI-assisted implementation used Codex. No review, delivery result or
+production deployment is claimed unless actually performed.
