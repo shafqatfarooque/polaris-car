@@ -1,18 +1,53 @@
-﻿<div class="app-shell">
- <header><a class="brand" href="/">CAR<span>QUALITY WORKSPACE</span></a><div class="session">@if(api.user(); as user){<span>{{user.displayName}}</span><button class="ghost" (click)="logout()">Sign out</button>}@else{<span>Local development application</span>}</div></header>
+﻿<div class="app-shell" [class.signed-out]="!api.user()">
+ <svg class="icon-defs" aria-hidden="true"><defs>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z M14 3v6h6 M8 13h8 M8 17h5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3 M16 5a3 3 0 0 1 0 6 M18 15a5 5 0 0 1 3 5"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 5C8 2 4 3 2 4v15c4-2 7-1 10 1 3-2 6-3 10-1V4c-3-1-6-2-10 1Z M12 5v15"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></symbol>
+  <symbol id="i-export" viewBox="0 0 24 24"><path d="M14 3H6v18h12V7Z M14 3v5h5 M12 11v6 m-3-3 3 3 3-3"/></symbol>
+ </defs></svg>
+ @if(api.user()){<aside class="sidebar">
+  <a class="brand" href="/" aria-label="Polaris CAR home"><img src="assets/polaris-logo.png" alt="Polaris" width="150" height="45"><span class="brand-suffix">CAR</span></a>
+  <div class="workspace"><span class="workspace-icon">P</span><div><strong>Manufacturing quality</strong><small>CAR workspace</small></div><span>&#8964;</span></div>
+  <p class="nav-caption">WORKSPACE</p>
+  <nav aria-label="Main navigation">
+ @if(isAdmin()){<button [class.active]="activeNav()==='Accounts'" (click)="navigate('Accounts')"><svg class="icon"><use href="#i-users"/></svg>Accounts</button>}
+ @if(hasCarRole()){
+   @for(item of [{name:'Dashboard',icon:'grid'},{name:'All requests',icon:'file'},{name:'My assignments',icon:'users'},{name:'Awaiting review',icon:'check'},{name:'Overdue requests',icon:'clock'},{name:'Workflow guide',icon:'book'}];track item.name){
+    <button [class.active]="activeNav()===item.name" [attr.aria-current]="activeNav()===item.name?'page':null" (click)="api.user()?navigate(item.name):null" [disabled]="!api.user()"><svg class="icon"><use [attr.href]="'#i-'+item.icon"/></svg>{{item.name}}@if(item.name==='Awaiting review'&&statusCount('Verification')){<span class="nav-count">{{statusCount('Verification')}}</span>}</button>
+   }
+  }
+  </nav>
+  <div class="profile">@if(api.user();as user){<span class="avatar">{{initials(user.displayName)}}</span><div><strong>{{user.displayName}}</strong><small>{{roleLabel()}}</small></div><button class="signout" aria-label="Sign out" title="Sign out" (click)="logout()">&#8635;</button>}@else{<span class="avatar">P</span><div><strong>Welcome to Polaris</strong><small>Your quality workspace</small></div>}</div>
+ </aside>}
+ <div class="workspace-main">@if(api.user()){<header class="topbar"><div><strong>{{activeNav()}}</strong><span class="breadcrumb"> / Manufacturing quality</span></div>@if(api.user()){<form class="global-search" (ngSubmit)="page=1;showGuide.set(false);load()"><svg class="icon"><use href="#i-search"/></svg><input name="globalSearch" [(ngModel)]="filter.search" placeholder="Search CARs, titles, part numbers" aria-label="Search corrective action requests"><kbd>&#9166;</kbd></form><button class="top-avatar" (click)="navigate('My assignments')" aria-label="My assignments">{{initials(api.user()!.displayName)}}</button>}@else{<span class="secure-label">Secure quality management</span>}</header>}
  <main>
   @if(error()){<div class="alert error" role="alert">{{error()}} @if(selected(); as c){<button (click)="open(c.id)">Reload CAR</button>}</div>}
   @if(message()){<div class="alert success" role="status">{{message()}}</div>}
   @if(busy()){<p role="status" class="busy">Working…</p>}
   @if(!api.user()){
-   <section class="login"><p class="eyebrow">CORRECTIVE ACTION REQUESTS</p><h1>Accountable action.<br>Verified resolution.</h1><p>Sign in with a locally provisioned synthetic account. Your roles determine the actions available.</p>
-    <form #loginForm="ngForm" (ngSubmit)="login()"><label for="username">Username</label><input id="username" name="username" [(ngModel)]="username" required autocomplete="username"><label for="password">Password</label><input id="password" type="password" name="password" [(ngModel)]="password" required autocomplete="current-password"><button [disabled]="loginForm.invalid||busy()">Sign in</button></form>
-    <p class="hint">No public registration. Credentials are provisioned outside source control.</p>
-   </section>
+   <div class="login-screen"><div class="login-heading"><img src="assets/polaris-logo.png" alt="Polaris" width="160" height="48"><span>Corrective Action Requests</span></div><section class="login"><h1>Sign in</h1><form #loginForm="ngForm" (ngSubmit)="login()"><label for="username">Email address</label><input id="username" name="username" type="email" [(ngModel)]="username" required email autocomplete="username"><label for="password">Password</label><div class="password-input"><input id="password" [type]="showPassword()?'text':'password'" name="password" [(ngModel)]="password" required autocomplete="current-password"><button type="button" (click)="showPassword.set(!showPassword())" [attr.aria-label]="showPassword()?'Hide password':'Show password'">{{showPassword()?'Hide':'Show'}}</button></div><label class="demo-check"><input type="checkbox" name="demoCheck" [(ngModel)]="demoVerified" required><span>I'm not a robot</span><small>Offline check</small></label><button class="login-submit" [disabled]="loginForm.invalid||busy()">{{busy()?'Signing in...':'Sign in'}}</button></form></section></div>
   }@else{
-   <div class="page-heading"><div><p class="eyebrow">MANUFACTURING QUALITY</p><h1>Corrective action requests</h1><p>From first containment to a verified fix.</p></div><div><button class="secondary" (click)="refresh()" [disabled]="busy()">Refresh</button> @if(canCreate()){<button (click)="newCar()">+ New CAR</button>}</div></div>
-   @if(summary(); as s){<section class="metrics" aria-label="Dashboard"><div><span>Total CARs</span><strong>{{s.total}}</strong></div><div class="risk"><span>Overdue</span><strong>{{s.overdue}}</strong></div>@for(item of s.byStatus;track item.status){<div><span>{{label(item.status)}}</span><strong>{{item.count}}</strong></div>}</section><div class="severity-summary">Severity: @for(item of s.bySeverity;track item.severity){<span>{{item.severity}} <b>{{item.count}}</b></span>}<small>As of {{s.today}}</small></div>}
-   <section class="panel"><h2>CAR register</h2><form class="filters" (ngSubmit)="page=1;load()">
+   @if(activeNav()==='Accounts'&&isAdmin()){
+    <div class="page-heading"><h1>Accounts</h1></div><section class="panel"><h2>Create account</h2><form #accountForm="ngForm" class="draft-form" (ngSubmit)="createAccount()"><label>Full name<input name="accountName" [(ngModel)]="accountInput.displayName" required maxlength="100"></label><label>Email address<input type="email" name="accountEmail" [(ngModel)]="accountInput.email" required email pattern=".+@acme\.test" placeholder="name@acme.test"></label><label>Password<input type="password" name="accountPassword" [(ngModel)]="accountInput.password" required minlength="12" maxlength="128" autocomplete="new-password"></label><label>Role<select name="accountRole" [(ngModel)]="accountInput.role"><option value="Car.Initiator">Initiator</option><option value="Car.Owner">Owner</option><option value="Car.Approver">Approver</option></select></label><div class="wide"><p class="hint">Password: at least 12 characters, uppercase, lowercase, number and symbol.</p><button [disabled]="accountForm.invalid||busy()">Create account</button></div></form></section><section class="panel"><h2>Users</h2><div class="table-scroll"><table><thead><tr><th>Name</th><th>Email</th><th>Roles</th></tr></thead><tbody>@for(account of accounts();track account.id){<tr><td>{{account.displayName}}</td><td>{{account.email}}</td><td>{{account.roles.join(', ')}}</td></tr>}</tbody></table></div></section>
+   }@else{
+   <div class="page-heading"><div><h1>{{activeNav()}}</h1></div><div class="heading-actions"><button class="secondary" (click)="exportPage()" [disabled]="busy()||!cars().length"><svg class="icon"><use href="#i-export"/></svg>Export page</button>@if(canCreate()){<button (click)="newCar()"><span class="plus">+</span> New request</button>}</div></div>
+   @if(showGuide()){
+    <section class="panel guide"><div class="section-heading"><h2>A clear path to resolution</h2><span class="badge">Workflow guide</span></div><p>Create a Draft, assign an owner and approver, then open the request with a due date today or later.</p><div class="guide-steps">@for(stage of statuses;track stage){<span>{{label(stage)}}</span>}</div><p>The assigned owner records containment, root cause, and the corrective action plan. An approver records verification and closes the request, or rejects it back to corrective action with a reason. An approver can cancel any nonfinal request with a reason.</p><p>Closed and Cancelled requests are final. Open any CAR to see its evidence and audit timeline. Uploads allow 20 active files, up to 25 MiB each.</p></section>
+   }
+   @if(summary(); as s){
+    <section class="metrics" aria-label="Dashboard">
+     <div class="metric blue"><span class="metric-icon"><svg class="icon"><use href="#i-file"/></svg></span><div><strong>{{s.total}}</strong><span>Total requests</span></div></div>
+     <div class="metric purple"><span class="metric-icon"><svg class="icon"><use href="#i-grid"/></svg></span><div><strong>{{activeCount()}}</strong><span>Active requests</span></div></div>
+     <div class="metric green"><span class="metric-icon"><svg class="icon"><use href="#i-check"/></svg></span><div><strong>{{statusCount('Closed')}}<em>/{{s.total}}</em></strong><span>Verified &amp; closed</span></div></div>
+     <div class="metric amber"><span class="metric-icon"><svg class="icon"><use href="#i-clock"/></svg></span><div><strong>{{s.overdue}}</strong><span>Overdue requests</span></div><button class="metric-link" (click)="navigate('Overdue requests')">Needs attention</button></div>
+    </section>
+    <section class="snapshot"><div class="section-heading"><h2>Workflow snapshot <small>{{s.today|date:'MMM d, yyyy'}}</small></h2><button class="link" (click)="navigate('All requests')">View all requests</button></div><div class="snapshot-grid">@for(stage of ['Open','Containment','RootCauseAnalysis','CorrectiveAction','Verification'];track stage){<button class="snapshot-card" (click)="filterStatus(stage)"><div><strong>{{label(stage)}}</strong><b>{{statusCount(stage)}}</b></div><div class="track"><span [style.width.%]="statusCount(stage)/s.total*100"></span></div></button>}</div></section>
+   }
+   <section class="panel register" id="car-register"><div class="section-heading"><div><h2>{{activeNav()==='Dashboard'?'All corrective action requests':activeNav()==='Workflow guide'?'CAR register':activeNav()}}</h2></div><div class="register-actions"><button class="secondary" (click)="showFilters.set(!showFilters())" [attr.aria-expanded]="showFilters()">Filters @if(filter.status||filter.severity||filter.owner||filter.overdue){<span class="filter-dot"></span>}</button><button class="secondary" (click)="refresh()" [disabled]="busy()" aria-label="Refresh register">&#8635;</button></div></div><form [hidden]="!showFilters()" class="filters" (ngSubmit)="page=1;load()">
     <label>Search<input name="search" [(ngModel)]="filter.search" placeholder="Number, title, part"></label>
     <label>Status<select name="status" [(ngModel)]="filter.status"><option value="">All</option>@for(s of statuses;track s){<option [value]="s">{{label(s)}}</option>}</select></label>
     <label>Severity<select name="severity" [(ngModel)]="filter.severity"><option value="">All</option>@for(s of severities;track s){<option>{{s}}</option>}</select></label>
@@ -20,9 +55,9 @@
     <label>Owner<select name="owner" [(ngModel)]="filter.owner"><option value="">All owners</option>@for(p of owners();track p.id){<option [value]="p.id">{{p.displayName}}</option>}</select></label>
     <label>Due<select name="overdue" [(ngModel)]="filter.overdue"><option value="">All</option><option value="true">Overdue only</option></select></label>
     <label>Sort<select name="sort" [(ngModel)]="filter.sort"><option value="created">Newest</option><option value="due">Due date</option></select></label><button class="secondary" [disabled]="busy()">Apply</button>
-   </form><div class="table-scroll"><table><thead><tr><th>CAR / issue</th><th>Severity</th><th>Status</th><th>Owner</th><th>Due</th><th></th></tr></thead><tbody>@for(c of cars();track c.id){<tr><td><strong>{{c.number}}</strong><br>{{c.title}}</td><td>{{c.severity}}</td><td><span class="badge">{{label(c.status)}}</span></td><td>{{name(c.ownerId)}}</td><td>{{c.dueDate||'Not assigned'}}</td><td><button class="link" (click)="open(c.id)">View</button></td></tr>}@empty{<tr><td colspan="6">No CARs match these filters.</td></tr>}</tbody></table></div><div class="pagination"><span>{{total()}} records · Page {{page}}</span><div><button class="secondary" (click)="changePage(-1)" [disabled]="page===1||busy()">Previous</button> <button class="secondary" (click)="changePage(1)" [disabled]="page*size>=total()||busy()">Next</button></div></div></section>
+   </form><div class="table-scroll"><table><thead><tr><th>Request / issue</th><th>Severity</th><th>Status</th><th>Owner</th><th>Due</th><th>Action</th></tr></thead><tbody>@for(c of cars();track c.id){<tr><td class="issue-cell"><strong>{{c.number}}</strong><span class="issue-title">{{c.title}}</span></td><td><span class="severity" [attr.data-severity]="c.severity">{{c.severity}}</span></td><td><span class="badge" [attr.data-status]="c.status">{{label(c.status)}}</span></td><td><span class="owner-cell"><span class="mini-avatar">{{c.ownerId?initials(name(c.ownerId)):'&#8212;'}}</span>{{name(c.ownerId)}}</span></td><td class="due-cell" [class.late]="c.dueDate&&summary()&&c.dueDate<summary()!.today&&!final(c)">{{c.dueDate?(c.dueDate|date:'MMM d, yyyy'):'Not assigned'}}</td><td><button class="view-button" (click)="open(c.id)" [attr.aria-label]="'View '+c.number">View </button></td></tr>}@empty{<tr><td colspan="6">No CARs match these filters.</td></tr>}</tbody></table></div><div class="pagination"><span class="page-size">Showing <select aria-label="Items per page" [(ngModel)]="size" (ngModelChange)="page=1;load()"><option [ngValue]="5">5</option><option [ngValue]="10">10</option><option [ngValue]="20">20</option></select> per page <span class="muted">&middot; {{total()}} requests</span></span><div><button class="secondary" (click)="changePage(-1)" [disabled]="page===1||busy()">Previous</button> <span class="current-page">{{page}}</span> <button class="secondary" (click)="changePage(1)" [disabled]="page*size>=total()||busy()">Next</button></div></div></section>
    @if(creating()||selected()){
-    <section class="panel detail"><div class="page-heading"><div><p class="eyebrow">{{selected()?.number||'NEW REQUEST'}}</p><h2>{{selected()?label(selected()!.status):'Create a Draft'}}</h2></div><button class="ghost dark" (click)="creating.set(false);selected.set(null)">Close detail</button></div>
+    <section class="panel detail" id="car-detail"><div class="page-heading"><div><p class="eyebrow">{{selected()?.number||'NEW REQUEST'}}</p><h2>{{selected()?label(selected()!.status):'Create a Draft'}}</h2></div><button class="ghost dark" (click)="creating.set(false);selected.set(null)">Close detail</button></div>
      @if(creating()||selected()?.canEditDraft){
       <form #draftForm="ngForm" (ngSubmit)="saveDraft()" class="draft-form">
        <label class="wide">Title<input name="title" [(ngModel)]="fields.title" required maxlength="200"></label>
@@ -55,5 +90,6 @@
     </section>
    }
   }
- </main><footer>CAR · Local quality workspace · Synthetic data only</footer>
+ }
+ </main></div>
 </div>

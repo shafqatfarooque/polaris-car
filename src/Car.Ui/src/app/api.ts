@@ -20,6 +20,8 @@ export class Api {
  private headers(extra:Record<string,string>={}){return new HttpHeaders({...extra,Authorization:`Bearer ${this.token}`});}
  login(username:string,password:string){return this.http.post<{accessToken:string;user:User}>('/auth/login',{username,password}).pipe(tap(r=>{this.token=r.accessToken;this.user.set(r.user);}));}
  logout(){this.token='';this.user.set(null);}
+ accounts(){return this.http.get<{id:string;displayName:string;email:string;roles:string[]}[]>('/api/v1/accounts',{headers:this.headers()});}
+ createAccount(input:unknown){return this.http.post('/api/v1/accounts',input,{headers:this.headers()});}
  users(){return this.http.get<Person[]>('/api/v1/users',{headers:this.headers()});}
  list(query:Record<string,string|number>){return this.http.get<{total:number;page:number;size:number;items:Car[]}>('/api/v1/cars',{headers:this.headers(),params:query});}
  dashboard(){return this.http.get<{total:number;overdue:number;byStatus:{status:string;count:number}[];bySeverity:{severity:string;count:number}[];today:string}>('/api/v1/dashboard',{headers:this.headers()});}
