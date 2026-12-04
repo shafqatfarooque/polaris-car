@@ -33,6 +33,21 @@ public static class DemoAccounts
    }
   }
  }
+ public static async Task ConfigureLocalAccessAsync(IServiceProvider services) {
+  using var scope=services.CreateScope();var users=scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();var roles=scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+  var json=Environment.GetEnvironmentVariable("CAR_LOCAL_ACCOUNTS_JSON")??throw new InvalidOperationException("Provide local account credentials through the environment.");
+  var credentials=System.Text.Json.JsonSerializer.Deserialize<Dictionary<string,string>>(json)!;
+  foreach(var account in Accounts) {
+   var user=await users.FindByNameAsync(account.Email)??throw new InvalidOperationException("Provision named users first.");
+   Check(await users.ResetPasswordAsync(user,await users.GeneratePasswordResetTokenAsync(user),credentials[account.Email]));
+  }
+  if(!await roles.RoleExistsAsync(AccountRoles.Administrator))Check(await roles.CreateAsync(new IdentityRole(AccountRoles.Administrator)));
+  const string email="admin@acme.test";var admin=await users.FindByNameAsync(email);
+  if(admin is null){admin=new(){UserName=email,Email=email,DisplayName="Account Administrator",EmailConfirmed=true};Check(await users.CreateAsync(admin,credentials[email]));}
+  else Check(await users.ResetPasswordAsync(admin,await users.GeneratePasswordResetTokenAsync(admin),credentials[email]));
+  if(!await users.IsInRoleAsync(admin,AccountRoles.Administrator))Check(await users.AddToRoleAsync(admin,AccountRoles.Administrator));
+  Console.WriteLine("Updated local named passwords and provisioned account administrator. No passwords logged.");
+ }
  private static void Check(IdentityResult result) {
   if(!result.Succeeded)throw new InvalidOperationException(string.Join("; ",result.Errors.Select(e=>e.Description)));
  }

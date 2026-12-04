@@ -64,5 +64,15 @@ public class EndpointSecurityTests
   var json=System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());Assert.Equal("synthetic-actor",json.RootElement.GetProperty("id").GetString());Assert.Equal(CarRoles.Initiator,json.RootElement.GetProperty("roles")[0].GetString());
  }
 
+ [Theory][InlineData(CarRoles.Initiator)][InlineData(CarRoles.Owner)][InlineData(CarRoles.Approver)]
+ public async Task Accounts_Business_roles_cannot_manage_users(string role) {
+  using var f=new Factory();using var client=f.CreateClient(new(){BaseAddress=new Uri("https://localhost")});
+  var jwt=new JwtSecurityToken("polaris-car","polaris-car",[new Claim(ClaimTypes.NameIdentifier,"synthetic"),new Claim(ClaimTypes.Role,role)],DateTime.UtcNow.AddMinutes(-1),DateTime.UtcNow.AddMinutes(5),new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(Factory.Key)),SecurityAlgorithms.HmacSha256));
+  client.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",new JwtSecurityTokenHandler{OutboundClaimTypeMap=new Dictionary<string,string>()}.WriteToken(jwt));
+  Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync("/api/v1/accounts")).StatusCode);
+  Assert.Equal(HttpStatusCode.Forbidden,(await client.PostAsync("/api/v1/accounts",new StringContent("{}",Encoding.UTF8,"application/json"))).StatusCode);
+ }
+ [Fact]public async Task Accounts_Anonymous_cannot_manage_users(){using var f=new Factory();using var client=f.CreateClient(new(){BaseAddress=new Uri("https://localhost")});Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync("/api/v1/accounts")).StatusCode);}
+
 }
 

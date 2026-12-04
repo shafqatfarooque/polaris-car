@@ -19,10 +19,10 @@ var builder=WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddDbContext<CarDb>(o=>o.UseSqlServer(builder.Configuration.GetConnectionString("CarDb")??"Server=.\\SQLEXPRESS;Database=PolarisCar;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;"));
 builder.Services.AddIdentityCore<AppUser>(o=>{o.Password.RequiredLength=12;o.User.RequireUniqueEmail=true;o.Lockout.MaxFailedAccessAttempts=5;o.Lockout.DefaultLockoutTimeSpan=TimeSpan.FromMinutes(10);})
- .AddRoles<IdentityRole>().AddEntityFrameworkStores<CarDb>();
+ .AddRoles<IdentityRole>().AddEntityFrameworkStores<CarDb>().AddDefaultTokenProviders();
 var signingKey=builder.Configuration["Jwt:SigningKey"];
 // CLI migration/bootstrap may run without web authentication secrets; serving HTTP never may.
-var cli= args.Contains("--provision-demo-users")||args.Contains("--bootstrap")||args.Contains("--migrate")||AppDomain.CurrentDomain.GetAssemblies().Any(a=>a.GetName().Name=="Microsoft.EntityFrameworkCore.Design");
+var cli= args.Contains("--configure-local-access")||args.Contains("--provision-demo-users")||args.Contains("--bootstrap")||args.Contains("--migrate")||AppDomain.CurrentDomain.GetAssemblies().Any(a=>a.GetName().Name=="Microsoft.EntityFrameworkCore.Design");
 if(!cli&&(string.IsNullOrWhiteSpace(signingKey)||Encoding.UTF8.GetByteCount(signingKey)<32))throw new InvalidOperationException("Configure Jwt:SigningKey (at least 32 random bytes) using User Secrets before starting. See README.");
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o=>{
  o.MapInboundClaims=false;o.TokenValidationParameters=new(){ValidateIssuer=true,ValidIssuer="polaris-car",ValidateAudience=true,ValidAudience="polaris-car",ValidateLifetime=true,ValidateIssuerSigningKey=true,
@@ -52,6 +52,10 @@ if(!cli){builder.Services.AddHostedService<OutboxDispatcher>();builder.Services.
 if(!string.IsNullOrWhiteSpace(builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]))builder.Services.AddOpenTelemetry().UseAzureMonitor();
 builder.WebHost.ConfigureKestrel(o=>o.Limits.MaxRequestBodySize=27*1024*1024);
 var app=builder.Build();
+if(args.Contains("--configure-local-access")) {
+ if(!app.Environment.IsDevelopment())throw new InvalidOperationException("Local access provisioning is developer-only.");
+ await DemoAccounts.ConfigureLocalAccessAsync(app.Services);return;
+}
 if(args.Contains("--provision-demo-users")) {
  if(!app.Environment.IsDevelopment())throw new InvalidOperationException("Demo account provisioning is developer-only.");
  await DemoAccounts.ProvisionAsync(app.Services);return;
