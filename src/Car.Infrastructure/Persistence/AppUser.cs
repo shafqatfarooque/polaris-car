@@ -8,4 +8,5 @@ namespace Car.Api.Infrastructure.Persistence;
 public sealed class AppUser : IdentityUser
 {
     public string DisplayName { get; set; } = "";
+    public bool IsActive { get; set; } = true;
 }

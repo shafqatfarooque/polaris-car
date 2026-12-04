@@ -55,7 +55,50 @@ public sealed class CarService(ICarPersistence db, IRoleDirectory users, TimePro
     };
     public void Audit(CorrectiveAction car, Actor actor, string action, string? before, string? comment = null, Guid? change = null)
     {
-        db.AddAudit(new AuditEntry(car.Id, actor.Id, action, before, JsonSerializer.Serialize(car), comment, change ?? Guid.NewGuid(), clock.GetUtcNow()));
+        var changeId = change ?? Guid.NewGuid();
+        var now = clock.GetUtcNow();
+        var after = JsonSerializer.Serialize(car);
+        JsonDocument? previous = null;
+        try
+        {
+            if (before is not null)
+                previous = JsonDocument.Parse(before);
+        }
+        catch (JsonException) { /* Preserve legacy non-JSON audit inputs as snapshots. */ }
+        using (previous)
+        {
+            var oldStatus = previous is null ? null : ReadStatus(previous.RootElement);
+            if (action is "AttachmentAdded" or "AttachmentRemoved" or "Comment")
+            {
+                db.AddAudit(new AuditEntry(car.Id, actor.Id, action, null, comment ?? after, comment, changeId, now, action == "Comment" ? "Comment" : "Attachment", car.Status.ToString(), car.Status.ToString()));
+                return;
+            }
+            if (previous is not null && previous.RootElement.ValueKind == JsonValueKind.Object)
+            {
+                using var current = JsonDocument.Parse(after);
+                var changed = false;
+                foreach (var property in current.RootElement.EnumerateObject())
+                {
+                    if (property.Name is "RowVersion" or "Final")
+                        continue;
+                    var hadValue = previous.RootElement.TryGetProperty(property.Name, out var old);
+                    if (hadValue && old.GetRawText() == property.Value.GetRawText())
+                        continue;
+                    db.AddAudit(new AuditEntry(car.Id, actor.Id, action, hadValue ? old.GetRawText() : null, property.Value.GetRawText(), comment, changeId, now, property.Name, oldStatus, car.Status.ToString()));
+                    changed = true;
+                }
+                if (changed)
+                    return;
+            }
+            db.AddAudit(new AuditEntry(car.Id, actor.Id, action, before, after, comment, changeId, now, "Snapshot", oldStatus, car.Status.ToString()));
+        }
+    }
+    private static string? ReadStatus(JsonElement value)
+    {
+        if (value.ValueKind != JsonValueKind.Object || !value.TryGetProperty("Status", out var status))
+            return null;
+        return status.ValueKind == JsonValueKind.Number && status.TryGetInt32(out var number) && Enum.IsDefined(typeof(CarStatus), number)
+            ? ((CarStatus)number).ToString() : status.ValueKind == JsonValueKind.String ? status.GetString() : null;
     }
     public async Task ValidateAssignments(CarInput fields)
     {
@@ -94,7 +137,7 @@ public sealed class CarService(ICarPersistence db, IRoleDirectory users, TimePro
         {
             var key = $"{eventKey}:{target.Channel}:{target.Recipient}";
             if (!await db.HasNotificationAsync(key, ct))
-                db.AddNotification(new PendingNotification(car.Id, target.Channel, target.Recipient, JsonSerializer.Serialize(payload), key, clock.GetUtcNow(), clock.GetUtcNow()));
+                db.AddNotification(new PendingNotification(car.Id, target.Channel, target.Recipient, JsonSerializer.Serialize(payload), key, clock.GetUtcNow(), clock.GetUtcNow(), eventKey, eventName));
         }
     }
 }

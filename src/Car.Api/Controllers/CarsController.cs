@@ -103,7 +103,7 @@ public sealed class CarsController(CarDb db, CarService service, UserManager<App
             throw new ApiFault(400, "Provide Idempotency-Key (1–100 characters).");
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(input))));
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-        var prior = await db.Idempotency.SingleOrDefaultAsync(x => x.UserId == Actor.Id && x.Key == key, ct);
+        var prior = await db.Idempotency.SingleOrDefaultAsync(x => x.UserId == Actor.Id && x.Operation == "Car.Create" && x.Key == key, ct);
         if (prior is not null)
         {
             if (prior.RequestHash != hash)
@@ -116,12 +116,21 @@ public sealed class CarsController(CarDb db, CarService service, UserManager<App
         CarService.Apply(car, input);
         db.Cars.Add(car);
         service.Audit(car, Actor, "Created", null);
-        db.Idempotency.Add(new()
+        var idempotency = new IdempotencyRecord()
         {
             UserId = Actor.Id,
             Key = key,
             RequestHash = hash,
+            Operation = "Car.Create",
+            CreatedAtUtc = clock.GetUtcNow(),
+            StoredOutcome = "",
             CarId = car.Id
+        };
+        db.Idempotency.Add(idempotency);
+        await db.SaveChangesAsync(ct);
+        idempotency.StoredOutcome = JsonSerializer.Serialize(service.View(car, Actor), new JsonSerializerOptions(JsonSerializerDefaults.Web)
+        {
+            Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() }
         });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

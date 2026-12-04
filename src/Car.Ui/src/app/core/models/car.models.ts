@@ -50,6 +50,9 @@ export interface History {
   actorId: string;
   occurredAtUtc: string;
   action: string;
+  fieldName?: string;
+  fromStatus?: string | null;
+  toStatus?: string | null;
   oldValue: string | null;
   newValue: string | null;
   comment: string | null;

@@ -11,6 +11,8 @@ public sealed class OutboxMessage
     {
         get; set;
     }
+    public string EventId { get; set; } = "";
+    public string EventType { get; set; } = "";
     public string Channel { get; set; } = "";
     public string Recipient { get; set; } = ""; public string PayloadJson { get; set; } = ""; public string DedupKey { get; set; } = "";
     public DateTimeOffset CreatedAtUtc

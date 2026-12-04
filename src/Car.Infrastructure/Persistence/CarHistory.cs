@@ -20,6 +20,9 @@ public sealed class CarHistory
         get; set;
     }
     public string Action { get; set; } = "";
+    public string FieldName { get; set; } = "Snapshot";
+    public string? FromStatus { get; set; }
+    public string? ToStatus { get; set; }
     public string? OldValue
     {
         get; set;

@@ -1,6 +1,6 @@
 # Implementation status
 
-Verified 4 December 2026:
+Verified 4 December 2026 (latest:154tests; schema alignment applied):
 
 - .NET 10 backend: 136 automated tests pass (Release), including workflow, role security, login throttling, encrypted file roundtrip, tamper/truncation rejection, exact 25 MiB and oversized streams, encrypted seeks, Office validation, Teams safe card and destination checks.
 - Angular production build passes without warnings. Official Polaris logo stored locally. Clean standalone login; dashboard navigation is rendered only after authentication.
@@ -21,3 +21,5 @@ Account administrator screen implemented and verified through browser user creat
 Publication update: owner-authorised implementation pushed to main at e9e5d1d. Post-publication main tests136passed,0failed,0skipped and production Angular build passed. Human review and external-delivery acceptance remain pending; publication does not certify full compliance.
 
 Architecture refactor: backend now has Domain/Application/Infrastructure libraries plus the single API host.146tests pass, production UI build passes, EF model has no pending changes and migration SQL is identical. See REFACTOR-REVIEW.md for detailed audit, moves, dependency checks and retained concerns. Latest SQL smoke CAR:CAR-2026-0023.
+
+Database alignment migration applied: History->CarHistory, Outbox->NotificationOutbox, Idempotency->IdempotencyRecords. Added planned audit/event/idempotency/IsActive fields, renamed safe payload/recipient/storage key columns and enforced enum/stage text rules. SQL backup verified; every original row value preserved before resumed activity. New structured audit browser and liveSQLworkflow checks pass for CAR-2026-0024.154tests and warning-free backend/frontend builds pass; EF no pending model changes. See DATABASE-DESIGN-ALIGNMENT.md.

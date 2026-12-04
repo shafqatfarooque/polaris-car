@@ -68,7 +68,7 @@ dotnet test tests/Car.Tests/Car.Tests.csproj
 npm --prefix src/Car.Ui run build
 ```
 
-Close an app process using the same build configuration before rebuilding locked DLLs, or test using the other configuration. The latest run passed 146 tests with none skipped. Tests use fake senders/no live provider sends. See [slide-by-slide acceptance](docs/SLIDE-BY-SLIDE-ACCEPTANCE.md) for evidence and the remaining gaps.
+Close an app process using the same build configuration before rebuilding locked DLLs, or test using the other configuration. The latest run passed 154 tests with none skipped. Tests use fake senders/no live provider sends. See [slide-by-slide acceptance](docs/SLIDE-BY-SLIDE-ACCEPTANCE.md) for evidence and the remaining gaps.
 
 ## Storage and integrations
 
@@ -85,3 +85,5 @@ See [run guide](RUN-LOCAL.md), [local services](docs/LOCAL-SERVICES.md), and [ac
 Account administration is now available to the separately provisioned `admin@acme.test` account. See [account management](docs/ACCOUNT-MANAGEMENT.md). Local readable demo passwords are in the ignored access files, not this repository.
 
 Source layout and dependency boundaries: [monolithic architecture](docs/ARCHITECTURE.md). The dashboard now fills the browser window and uses larger, consistent typography.
+
+Database table/column alignment is applied through `AlignDatabaseWithDesign`; original data was backed up and verified unchanged. See [database design alignment](docs/DATABASE-DESIGN-ALIGNMENT.md). Identity tables retain their documented AspNet naming.

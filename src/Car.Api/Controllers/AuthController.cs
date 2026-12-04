@@ -14,7 +14,7 @@ public sealed class AuthController(UserManager<AppUser> users, IConfiguration co
     public async Task<IActionResult> Login(LoginInput input)
     {
         var user = await users.FindByNameAsync(input.Username);
-        if (user is null)
+        if (user is null || !user.IsActive)
             return Unauthorized(new
             {
                 detail = "Invalid credentials."

@@ -49,6 +49,8 @@ public sealed class ReminderJob(IServiceScopeFactory scopes, TimeProvider clock,
         if (overdue.Length > 0 && !await db.Outbox.AnyAsync(x => x.DedupKey == key, ct))
             db.Outbox.Add(new()
             {
+                EventId = key,
+                EventType = "OverdueDigest",
                 Channel = "Teams",
                 Recipient = "test-channel",
                 DedupKey = key,

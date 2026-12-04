@@ -60,3 +60,5 @@ The HTTPS development certificate is now trusted. The clean login uses the offic
 Teams SDK adapter is implemented but disabled without approved resources. ACS, Teams and Application Insights require approved configuration and real provider verification; the user confirmed resources are unavailable. See [external setup](docs/EXTERNAL-SERVICE-SETUP.md). Deeper file-content validation and broader attachment/reminder/outbox integration tests remain. Upload rollback cleanup is implemented and encrypted stream boundary/tamper/seek tests pass. See [actual implementation status](docs/IMPLEMENTATION-STATUS.md).
 
 PRs contain AI-assisted code and require human review. No fabricated timestamps/reviews. Deployment remains local.
+
+Database table/column alignment is applied through `AlignDatabaseWithDesign`; original data was backed up and verified unchanged. See [database design alignment](docs/DATABASE-DESIGN-ALIGNMENT.md). Identity tables retain their documented AspNet naming.
