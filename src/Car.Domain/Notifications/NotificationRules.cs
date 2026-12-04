@@ -1,4 +1,4 @@
-﻿namespace Car.Domain;
+namespace Car.Domain;
 
 public sealed record NotificationTarget(string Channel, string Recipient);
 // Recipients are user IDs, never addresses supplied by the browser.
@@ -18,7 +18,8 @@ public static class NotificationRules
             _ => Array.Empty<string?>()
         };
         var targets = emails.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().Select(id => new NotificationTarget("Email", id!)).ToList();
-        if (eventName is "Opened" or "Closed" or "Cancelled") targets.Add(new("Teams", "test-channel"));
+        if (eventName is "Opened" or "Closed" or "Cancelled")
+            targets.Add(new("Teams", "test-channel"));
         return targets.ToArray();
     }
     public static string? Event(CarStatus before, CarStatus after) => (before, after) switch
@@ -26,7 +27,9 @@ public static class NotificationRules
         (CarStatus.Draft, CarStatus.Open) => "Opened",
         (_, CarStatus.Verification) => "Verification",
         (CarStatus.Verification, CarStatus.CorrectiveAction) => "Rejected",
-        (_, CarStatus.Closed) => "Closed", (_, CarStatus.Cancelled) => "Cancelled", _ => null
+        (_, CarStatus.Closed) => "Closed",
+        (_, CarStatus.Cancelled) => "Cancelled",
+        _ => null
     };
 }
 public sealed record NotificationPayload(string Number, string Title, string Severity, string Status, string? DueDate, string Changed, string Link);

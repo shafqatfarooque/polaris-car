@@ -22,9 +22,12 @@ polaris-car/
 |   |   |-- Migrations/               # Versioned SQL Server schema migrations
 |   |   `-- wwwroot/                  # Generated Angular output; ignored by Git
 |   |-- Car.Domain/                   # Pure C# business rules; no EF/HTTP dependencies
-|   |   |-- Workflow.cs
-|   |   |-- EvidenceRules.cs
-|   |   `-- NotificationRules.cs
+|   |   |-- Entities/                 # CorrectiveAction
+|   |   |-- Enums/                    # CarStatus and Severity
+|   |   |-- Security/                 # Actor and inherited business roles
+|   |   |-- Workflow/                 # CarWorkflow, RuleResult and sources
+|   |   |-- Evidence/                 # EvidenceRules
+|   |   `-- Notifications/            # NotificationRules
 |   `-- Car.Ui/                       # Angular frontend source and package lock
 |       |-- public/assets/            # Local Polaris logo
 |       `-- src/
@@ -56,7 +59,7 @@ polaris-car/
 
 ## Implementation choices
 
-Folders separate responsibilities inside the API project; a new project is not required for each folder. Existing Car.Api namespaces are preserved so this reorganisation does not change public type names, migration metadata, dependency registration or test references. Migrations remain at the conventional project-root path.
+Folders separate responsibilities inside the API project; a new project is not required for each folder. C# namespaces now mirror the API layer folders, such as Car.Api.Controllers, Car.Api.Application and Car.Api.Infrastructure.Persistence. Shared global imports keep layer types visible to the host and tests. Migration metadata retains its original context identity and migrations stay at the project root. Migrations remain at the conventional project-root path.
 
 The Domain project remains deliberately small. Splitting it into empty layers, adding generic repositories over EF Core or introducing microservices would not improve this local use case. Larger Angular feature/component extraction can happen when behavior changes warrant it; this update does not claim that the single root component is already split into feature modules.
 
@@ -69,3 +72,22 @@ Legacy untracked DESIGN-PHASE.md, ER-DIAGRAM.html and TEAM-TASKS.html were prese
 ## Verification
 
 After folder moves:136tests passed,zero failed,zero skipped. Angular production build passed without warnings. Browser check at1920px confirmed dashboard starts at(0,0) and fills viewport width;390px mobile check found no page-width overflow. No database migration was introduced by this source reorganisation.
+
+## Explain the flow in one minute
+
+1. **Angular UI** displays screens and sends JSON over HTTPS with the signed JWT.
+2. **Controllers** authenticate/authorize requests, accept validated Contracts, load the relevant record and invoke application/domain rules.
+3. **Application** coordinates shared CAR loading, concurrency checks, assignment validation, audit writing and safe notification enqueueing.
+4. **Domain** decides whether a transition is permitted for the actor, current stage and required evidence. It has no database or HTTP dependency.
+5. **Infrastructure** supplies EF Core/SQL Server, encrypted files and external delivery. A single EF SaveChanges transaction commits CAR, history and outbox changes together.
+6. **Background workers** deliver committed outbox messages later and schedule due-date reminders. Delivery failure does not reverse the saved CAR action.
+
+Read in this order: Program.cs -> Controllers/CarsController.cs -> Application/CarService.cs -> Car.Domain/Workflow/CarWorkflow.cs -> Infrastructure/Persistence/CarDb.cs -> Infrastructure/Notifications/OutboxDispatcher.cs.
+
+Example: when the Owner submits Verification, CarsController validates the version and calls CarWorkflow.Check. The workflow requires the assigned Owner and a corrective action plan. The action changes the status, appends history and adds an outbox notification. SQL commits all three; the worker later sends the message.
+
+## Reading conventions
+
+Each API controller, DTO, persistence entity and background worker has its own file. C# uses four-space indentation; Angular uses two spaces. .editorconfig records these conventions. Multi-statement one-line methods and compressed templates/styles were expanded with the installed formatters.
+
+This is a pragmatic layered monolith, not strict dependency-inverted Clean Architecture. Controllers still contain endpoint orchestration, and CarService intentionally uses EF/Identity within the same backend project. Folder/namespace separation does not claim compile-time isolation between those API layers. Domain is the enforced separate library. No generic repository or additional deployment was introduced.
