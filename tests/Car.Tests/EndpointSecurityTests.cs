@@ -32,5 +32,37 @@ public class EndpointSecurityTests
   client.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",new JwtSecurityTokenHandler{OutboundClaimTypeMap=new Dictionary<string,string>()}.WriteToken(jwt));
   Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync("/api/v1/cars")).StatusCode);
  }
+ [Fact]public async Task NFR01_Login_attempts_are_bounded_even_without_valid_user_input()
+ {
+  using var factory=new Factory();using var client=factory.CreateClient(new(){BaseAddress=new Uri("https://localhost")});
+  for(var attempt=0;attempt<10;attempt++) {
+   using var response=await client.PostAsync("/auth/login",new StringContent("{}",Encoding.UTF8,"application/json"));
+   Assert.Equal(HttpStatusCode.BadRequest,response.StatusCode);
+  }
+  using var limited=await client.PostAsync("/auth/login",new StringContent("{}",Encoding.UTF8,"application/json"));
+  Assert.Equal(HttpStatusCode.TooManyRequests,limited.StatusCode);
+  Assert.Equal(HttpStatusCode.OK,(await client.GetAsync("/health")).StatusCode);
+ }
+
+ [Theory][InlineData("expired")][InlineData("issuer")][InlineData("audience")][InlineData("signature")][InlineData("unsigned")]
+ public async Task Design_Jwt_rejects_invalid_token(string failure)
+ {
+  using var f=new Factory();using var client=f.CreateClient(new(){BaseAddress=new Uri("https://localhost")});
+  var claims=new[]{new Claim(ClaimTypes.NameIdentifier,"synthetic-actor"),new Claim(ClaimTypes.Role,CarRoles.Initiator)};
+  var credentials=failure=="unsigned"?null:new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(failure=="signature"?new string('z',64):Factory.Key)),SecurityAlgorithms.HmacSha256);
+  var jwt=new JwtSecurityToken(failure=="issuer"?"untrusted":"polaris-car",failure=="audience"?"other-app":"polaris-car",claims,
+   DateTime.UtcNow.AddHours(-1),failure=="expired"?DateTime.UtcNow.AddMinutes(-10):DateTime.UtcNow.AddMinutes(5),credentials);
+  client.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",new JwtSecurityTokenHandler{OutboundClaimTypeMap=new Dictionary<string,string>()}.WriteToken(jwt));
+  Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync("/api/v1/me")).StatusCode);
+ }
+ [Fact]public async Task Design_Valid_signed_Jwt_preserves_actor_and_role()
+ {
+  using var f=new Factory();using var client=f.CreateClient(new(){BaseAddress=new Uri("https://localhost")});
+  var jwt=new JwtSecurityToken("polaris-car","polaris-car",[new Claim(ClaimTypes.NameIdentifier,"synthetic-actor"),new Claim(ClaimTypes.Role,CarRoles.Initiator)],DateTime.UtcNow.AddMinutes(-1),DateTime.UtcNow.AddMinutes(5),new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(Factory.Key)),SecurityAlgorithms.HmacSha256));
+  client.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",new JwtSecurityTokenHandler{OutboundClaimTypeMap=new Dictionary<string,string>()}.WriteToken(jwt));
+  using var response=await client.GetAsync("/api/v1/me");Assert.Equal(HttpStatusCode.OK,response.StatusCode);
+  var json=System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());Assert.Equal("synthetic-actor",json.RootElement.GetProperty("id").GetString());Assert.Equal(CarRoles.Initiator,json.RootElement.GetProperty("roles")[0].GetString());
+ }
+
 }
 

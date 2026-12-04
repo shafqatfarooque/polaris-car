@@ -1,4 +1,7 @@
-﻿using System.Security.Claims;
+using Microsoft.Agents.Hosting.AspNetCore;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Security.Claims;
 using System.Text;
 using System.Text.Json.Serialization;
 using Car.Api;
@@ -19,7 +22,7 @@ builder.Services.AddIdentityCore<AppUser>(o=>{o.Password.RequiredLength=12;o.Use
  .AddRoles<IdentityRole>().AddEntityFrameworkStores<CarDb>();
 var signingKey=builder.Configuration["Jwt:SigningKey"];
 // CLI migration/bootstrap may run without web authentication secrets; serving HTTP never may.
-var cli= args.Contains("--bootstrap")||args.Contains("--migrate")||AppDomain.CurrentDomain.GetAssemblies().Any(a=>a.GetName().Name=="Microsoft.EntityFrameworkCore.Design");
+var cli= args.Contains("--provision-demo-users")||args.Contains("--bootstrap")||args.Contains("--migrate")||AppDomain.CurrentDomain.GetAssemblies().Any(a=>a.GetName().Name=="Microsoft.EntityFrameworkCore.Design");
 if(!cli&&(string.IsNullOrWhiteSpace(signingKey)||Encoding.UTF8.GetByteCount(signingKey)<32))throw new InvalidOperationException("Configure Jwt:SigningKey (at least 32 random bytes) using User Secrets before starting. See README.");
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o=>{
  o.MapInboundClaims=false;o.TokenValidationParameters=new(){ValidateIssuer=true,ValidIssuer="polaris-car",ValidateAudience=true,ValidAudience="polaris-car",ValidateLifetime=true,ValidateIssuerSigningKey=true,
@@ -29,6 +32,13 @@ builder.Services.AddAuthorization(o=>{
  o.FallbackPolicy=new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
  o.AddPolicy("CarRole",p=>p.RequireAuthenticatedUser().RequireAssertion(c=>c.User.FindAll(ClaimTypes.Role).Any(r=>CarRoles.All.Contains(r.Value))));
 });
+builder.Services.AddRateLimiter(options=>{
+ options.RejectionStatusCode=StatusCodes.Status429TooManyRequests;
+ options.AddPolicy("login",context=>RateLimitPartition.GetFixedWindowLimiter(
+  context.Connection.RemoteIpAddress?.ToString()??"local",_=>new FixedWindowRateLimiterOptions {
+   PermitLimit=10,Window=TimeSpan.FromMinutes(1),QueueLimit=0,AutoReplenishment=true
+  }));
+});
 builder.Services.AddControllers().AddJsonOptions(o=>o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddOpenApi();builder.Services.AddProblemDetails();builder.Services.AddScoped<CarService>();
 var keyFolder=Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath,"../../.local/keys"));Directory.CreateDirectory(keyFolder);
@@ -36,10 +46,16 @@ var dataProtection=builder.Services.AddDataProtection().SetApplicationName("pola
 if(OperatingSystem.IsWindows())dataProtection.ProtectKeysWithDpapi();
 builder.Services.AddSingleton<IAttachmentStore,PrivateFileStore>();
 builder.Services.AddScoped<INotificationSender,ConfiguredNotificationSender>();
+builder.Services.AddScoped<ITeamsNotificationSender,TeamsNotificationSender>();
+if(builder.Configuration.GetValue<bool>("Notifications:Teams:Enabled"))builder.Services.AddAgentCore<CloudAdapter>();
 if(!cli){builder.Services.AddHostedService<OutboxDispatcher>();builder.Services.AddHostedService<ReminderJob>();}
 if(!string.IsNullOrWhiteSpace(builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]))builder.Services.AddOpenTelemetry().UseAzureMonitor();
 builder.WebHost.ConfigureKestrel(o=>o.Limits.MaxRequestBodySize=27*1024*1024);
 var app=builder.Build();
+if(args.Contains("--provision-demo-users")) {
+ if(!app.Environment.IsDevelopment())throw new InvalidOperationException("Demo account provisioning is developer-only.");
+ await DemoAccounts.ProvisionAsync(app.Services);return;
+}
 if(args.Contains("--migrate")){using var scope=app.Services.CreateScope();await scope.ServiceProvider.GetRequiredService<CarDb>().Database.MigrateAsync();return;}
 if(args.Contains("--bootstrap")){
  if(!app.Environment.IsDevelopment())throw new InvalidOperationException("Bootstrap is developer-only.");
@@ -56,6 +72,7 @@ app.Use(async(ctx,next)=>{
  }
 });
 if(!app.Environment.IsDevelopment())app.UseHsts();app.UseHttpsRedirection();
+app.UseRouting();app.UseRateLimiter();
 app.UseDefaultFiles();app.UseStaticFiles();app.UseAuthentication();app.UseAuthorization();
 app.MapControllers();app.MapOpenApi().RequireAuthorization("CarRole");
 app.MapGet("/health",()=>Results.Ok(new{status="live"})).AllowAnonymous();

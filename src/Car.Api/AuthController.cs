@@ -9,7 +9,7 @@ namespace Car.Api;
 [ApiController,Route("auth")]
 public sealed class AuthController(UserManager<AppUser> users, IConfiguration config,TimeProvider clock) : ControllerBase
 {
- [HttpPost("login"),AllowAnonymous]
+ [HttpPost("login"),AllowAnonymous,Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("login")]
  public async Task<IActionResult> Login(LoginInput input)
  {
   var user=await users.FindByNameAsync(input.Username);

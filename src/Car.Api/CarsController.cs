@@ -68,7 +68,7 @@ public sealed class CarsController(CarDb db,CarService service,UserManager<AppUs
  }
  [HttpPut("cars/{id:guid}/work")]public async Task<object> Work(Guid id,StageInput input,CancellationToken ct)
  {
-  var car=await service.Load(id,ct);service.Version(car,input.RowVersion);if(!CarWorkflow.CanWork(car,Actor))throw new ApiFault(403,"Assigned owner or Approver required.");
+  var car=await service.Load(id,ct);service.Version(car,input.RowVersion);if(!CarWorkflow.CanWork(car,Actor))throw new ApiFault(403,"Assigned owner required for investigation; Approver required for verification.");
   var before=JsonSerializer.Serialize(car);
   bool invalid = (input.ContainmentAction!=null&&car.Status!=CarStatus.Containment)||(input.RootCause!=null&&car.Status!=CarStatus.RootCauseAnalysis)||
    (input.CorrectiveActionPlan!=null&&car.Status!=CarStatus.CorrectiveAction)||(input.VerificationNotes!=null&&(car.Status!=CarStatus.Verification||!Actor.Approves));

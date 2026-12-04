@@ -79,7 +79,7 @@ public static class CarWorkflow
             (CarStatus.Containment, CarStatus.RootCauseAnalysis) or (CarStatus.RootCauseAnalysis, CarStatus.CorrectiveAction) or
             (CarStatus.CorrectiveAction, CarStatus.Verification);
         if (!validPair) return RuleResult.Invalid("This transition is not permitted.");
-        if (!actor.Approves && (!actor.Owns || actor.Id != car.OwnerId)) return RuleResult.Deny("Assigned owner required.");
+        if (!actor.Owns || actor.Id != car.OwnerId) return RuleResult.Deny("Assigned owner required.");
         return car.Status switch
         {
             CarStatus.Containment => Need(car.ContainmentAction, "Containment action is required."),
@@ -91,7 +91,12 @@ public static class CarWorkflow
     public static CarStatus[] Allowed(CorrectiveAction car, Actor actor, DateOnly today) =>
         Enum.GetValues<CarStatus>().Where(next => Check(car, next, actor, today, "Reason supplied").Allowed).ToArray();
     private static RuleResult Need(string? value, string error) => string.IsNullOrWhiteSpace(value) ? RuleResult.Invalid(error) : RuleResult.Yes;
-    public static bool CanWork(CorrectiveAction car, Actor actor) => !car.Final && (actor.Approves || actor.Owns && car.OwnerId == actor.Id);
+    public static bool CanWork(CorrectiveAction car, Actor actor) => car.Status switch
+    {
+        CarStatus.Containment or CarStatus.RootCauseAnalysis or CarStatus.CorrectiveAction => actor.Owns && car.OwnerId == actor.Id,
+        CarStatus.Verification => actor.Approves,
+        _ => false
+    };
     public static bool CanUpload(CorrectiveAction car, Actor actor) => actor.HasRole && !car.Final &&
         (actor.Approves || actor.Id == car.InitiatorId || actor.Id == car.OwnerId);
     public static bool CanRemove(CorrectiveAction car, Actor actor, string uploaderId) => actor.HasRole && !car.Final && (actor.Approves || actor.Id == uploaderId);

@@ -42,6 +42,44 @@ public sealed class PrivateFileStore(IDataProtectionProvider protection,IConfigu
  private sealed class DecryptingStream(Stream input,Func<int,IDataProtector> protector) : Stream
  {
   private byte[] chunk=[];private int offset,index;private bool done;
+  private long position;private long? total;
+  private readonly List<(long Physical,long Plain,int Size)> frames=[];
+  private void IndexFrames()
+  {
+   if(total.HasValue)return;
+   var saved=input.Position;
+   try {
+    input.Position=0;long plain=0;var frameIndex=0;Span<byte> header=stackalloc byte[4];
+    while(true) {
+     var physical=input.Position;input.ReadExactly(header);
+     var length=BinaryPrimitives.ReadInt32LittleEndian(header);
+     if(length is <16 or >70000)throw new InvalidDataException("Invalid encrypted evidence.");
+     var encrypted=new byte[length];input.ReadExactly(encrypted);
+     var bytes=protector(frameIndex++).Unprotect(encrypted);
+     if(bytes.Length==0) {
+      if(input.ReadByte()!=-1)throw new InvalidDataException("Unexpected trailing evidence data.");
+      total=plain;break;
+     }
+     frames.Add((physical,plain,bytes.Length));plain+=bytes.Length;
+     if(plain>EvidenceRules.MaximumBytes)throw new InvalidDataException("Evidence exceeds validation limit.");
+    }
+   }catch {frames.Clear();throw;}
+   finally {input.Position=saved;}
+  }
+  public override long Seek(long value,SeekOrigin origin)
+  {
+   IndexFrames();var target=origin switch {SeekOrigin.Begin=>value,SeekOrigin.Current=>position+value,SeekOrigin.End=>total!.Value+value,_=>throw new ArgumentOutOfRangeException(nameof(origin))};
+   if(target<0||target>total!.Value)throw new IOException("Invalid evidence seek.");
+   position=target;chunk=[];offset=0;done=target==total.Value;
+   if(!done) {
+    var frame=frames.FindIndex(f=>target>=f.Plain&&target<f.Plain+f.Size);
+    input.Position=frames[frame].Physical;index=frame;
+    var skip=(int)(target-frames[frame].Plain);
+    var discard=new byte[skip];if(skip>0)ReadExactly(discard);
+    position=target;
+   }
+   return position;
+  }
   public override int Read(byte[] buffer,int start,int count)
   {
    if(count==0||done)return 0;
@@ -50,11 +88,11 @@ public sealed class PrivateFileStore(IDataProtectionProvider protection,IConfigu
     chunk=protector(index++).Unprotect(encrypted);offset=0;
     if(chunk.Length==0){done=true;if(input.ReadByte()!=-1)throw new InvalidDataException("Unexpected trailing evidence data.");return 0;}
    }
-   int take=Math.Min(count,chunk.Length-offset);chunk.AsSpan(offset,take).CopyTo(buffer.AsSpan(start,take));offset+=take;return take;
+   int take=Math.Min(count,chunk.Length-offset);chunk.AsSpan(offset,take).CopyTo(buffer.AsSpan(start,take));offset+=take;position+=take;return take;
   }
   protected override void Dispose(bool disposing){if(disposing)input.Dispose();base.Dispose(disposing);}
-  public override bool CanRead=>true;public override bool CanSeek=>false;public override bool CanWrite=>false;public override long Length=>throw new NotSupportedException();
-  public override long Position{get=>throw new NotSupportedException();set=>throw new NotSupportedException();}public override void Flush(){}public override long Seek(long o,SeekOrigin s)=>throw new NotSupportedException();public override void SetLength(long v)=>throw new NotSupportedException();public override void Write(byte[] b,int o,int c)=>throw new NotSupportedException();
+  public override bool CanRead=>true;public override bool CanSeek=>true;public override bool CanWrite=>false;public override long Length{get{IndexFrames();return total!.Value;}}
+  public override long Position{get=>position;set=>Seek(value,SeekOrigin.Begin);}public override void Flush(){}public override void SetLength(long v)=>throw new NotSupportedException();public override void Write(byte[] b,int o,int c)=>throw new NotSupportedException();
  }
 }
 

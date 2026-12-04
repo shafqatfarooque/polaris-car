@@ -7,11 +7,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 namespace Car.Api;
 public interface INotificationSender { Task SendAsync(OutboxMessage message,CancellationToken ct); }
-public sealed class ConfiguredNotificationSender(IConfiguration config,UserManager<AppUser> users) : INotificationSender
+public sealed class ConfiguredNotificationSender(IConfiguration config,UserManager<AppUser> users,ITeamsNotificationSender teams) : INotificationSender
 {
  public async Task SendAsync(OutboxMessage message,CancellationToken ct)
  {
-  if(message.Channel=="Teams")throw new InvalidOperationException("Teams sender requires an approved Microsoft 365 Agents bot adapter. Message remains queued; no delivery claimed.");
+  if(message.Channel=="Teams"){await teams.SendAsync(message,ct);return;}
+  if(message.Channel!="Email")throw new InvalidDataException("Unsupported notification channel.");
   var endpoint=config["Notifications:AcsEndpoint"];var sender=config["Notifications:SenderAddress"];
   var redirect=NotificationSafety.TestDestination(config["Notifications:TestEmail"]);
   if(string.IsNullOrWhiteSpace(endpoint)||string.IsNullOrWhiteSpace(sender))throw new InvalidOperationException("ACS email is not configured; message remains queued.");

@@ -49,7 +49,8 @@ public static class EvidenceRules
             using var combined = new PrefixStream(prefix.AsMemory(0,count), content);
             try
             {
-                using var zip = new ZipArchive(combined, ZipArchiveMode.Read, true);
+                if(content.CanSeek)content.Position=0;
+                using var zip = new ZipArchive(content.CanSeek?content:combined, ZipArchiveMode.Read, true);
                 var expected = ext switch { ".docx"=>"word/document.xml", ".xlsx"=>"xl/workbook.xml", _=>"ppt/presentation.xml" };
                 if(zip.Entries.Count>2000 || zip.Entries.Sum(e=>e.Length)>100*1024*1024L || zip.GetEntry("[Content_Types].xml") is null || zip.GetEntry(expected) is null)
                     throw new InvalidDataException("Not a supported Office document.");

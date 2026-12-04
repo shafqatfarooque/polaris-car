@@ -10,7 +10,7 @@ public class WorkflowTests
  {
   var allowed=new HashSet<(CarStatus,CarStatus)>{(CarStatus.Draft,CarStatus.Open),(CarStatus.Open,CarStatus.Containment),(CarStatus.Containment,CarStatus.RootCauseAnalysis),(CarStatus.RootCauseAnalysis,CarStatus.CorrectiveAction),(CarStatus.CorrectiveAction,CarStatus.Verification),(CarStatus.Verification,CarStatus.Closed),(CarStatus.Verification,CarStatus.CorrectiveAction)};
   bool expected=allowed.Contains((from,to))||from is not(CarStatus.Closed or CarStatus.Cancelled)&&to==CarStatus.Cancelled;
-  var actor=new Actor("creator",CarRoles.All);Assert.Equal(expected,CarWorkflow.Check(Complete(from),to,actor,new(2026,12,4),"Reason").Allowed);
+  var actor=new Actor(from==CarStatus.Draft?"creator":"owner",CarRoles.All);Assert.Equal(expected,CarWorkflow.Check(Complete(from),to,actor,new(2026,12,4),"Reason").Allowed);
  }
  [Theory]
  [InlineData(CarStatus.Open,CarStatus.Containment)] [InlineData(CarStatus.Containment,CarStatus.RootCauseAnalysis)]
@@ -19,7 +19,10 @@ public class WorkflowTests
  [Fact]public void US02_Only_creator_opens()=>Assert.Equal(403,CarWorkflow.Check(Complete(CarStatus.Draft),CarStatus.Open,new("other",CarRoles.All),new(2026,12,4),null).Status);
  [Fact]public void US02_Today_allowed_yesterday_rejected(){var c=Complete(CarStatus.Draft);var actor=new Actor("creator",[CarRoles.Initiator]);Assert.True(CarWorkflow.Check(c,CarStatus.Open,actor,new(2026,12,4),null).Allowed);c.DueDate=new(2026,12,3);Assert.False(CarWorkflow.Check(c,CarStatus.Open,actor,new(2026,12,4),null).Allowed);}
  [Fact]public void US04_Owner_cannot_close()=>Assert.Equal(403,CarWorkflow.Check(Complete(CarStatus.Verification),CarStatus.Closed,new("owner",[CarRoles.Owner]),new(2026,12,4),null).Status);
- [Fact]public void US03_Approver_override_is_explicit()=>Assert.True(CarWorkflow.Check(Complete(CarStatus.Containment),CarStatus.RootCauseAnalysis,new("approver",[CarRoles.Approver]),new(2026,12,4),null).Allowed);
+ [Theory][InlineData(CarStatus.Open,CarStatus.Containment)][InlineData(CarStatus.Containment,CarStatus.RootCauseAnalysis)][InlineData(CarStatus.RootCauseAnalysis,CarStatus.CorrectiveAction)][InlineData(CarStatus.CorrectiveAction,CarStatus.Verification)]
+ public void Design_Unassigned_approver_cannot_bypass_owner_check(CarStatus from,CarStatus to)=>Assert.Equal(403,CarWorkflow.Check(Complete(from),to,new("approver",[CarRoles.Approver]),new(2026,12,4),null).Status);
+ [Fact]public void Design_Assigned_approver_inherits_owner_capability()=>Assert.True(CarWorkflow.Check(Complete(CarStatus.Containment),CarStatus.RootCauseAnalysis,new("owner",[CarRoles.Approver]),new(2026,12,4),null).Allowed);
+ [Fact]public void Design_Work_fields_follow_owner_and_verification_permissions(){var c=Complete(CarStatus.Containment);Assert.False(CarWorkflow.CanWork(c,new("approver",[CarRoles.Approver])));Assert.True(CarWorkflow.CanWork(c,new("owner",[CarRoles.Approver])));c.Status=CarStatus.Verification;Assert.True(CarWorkflow.CanWork(c,new("approver",[CarRoles.Approver])));Assert.False(CarWorkflow.CanWork(c,new("owner",[CarRoles.Owner])));}
  [Theory][InlineData(CarStatus.Containment,CarStatus.RootCauseAnalysis)][InlineData(CarStatus.RootCauseAnalysis,CarStatus.CorrectiveAction)][InlineData(CarStatus.CorrectiveAction,CarStatus.Verification)][InlineData(CarStatus.Verification,CarStatus.Closed)]
  public void FR10_Missing_stage_fields_denied(CarStatus from,CarStatus to){var c=Complete(from);c.ContainmentAction=c.RootCause=c.CorrectiveActionPlan=c.VerificationNotes=" ";Assert.False(CarWorkflow.Check(c,to,new("owner",CarRoles.All),new(2026,12,4),null).Allowed);}
  [Fact]public void FR12_Reject_and_cancel_require_reason(){var c=Complete(CarStatus.Verification);foreach(var next in new[]{CarStatus.Cancelled,CarStatus.CorrectiveAction})Assert.False(CarWorkflow.Check(c,next,new("approver",[CarRoles.Approver]),new(2026,12,4)," ").Allowed);}
