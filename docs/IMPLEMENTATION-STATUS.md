@@ -17,3 +17,5 @@ External resources are unavailable, as confirmed by the user. No actual email, T
 Remaining acceptance gaps: deeper image/PDF/HEIC content parsing; comprehensive attachment endpoint/count/concurrency testing; reminder/outbox database integration tests; live SDK authentication/provider verification; human review and merge. This is a working local application, not full briefing compliance or a production release.
 
 Account administrator screen implemented and verified through browser user creation. Three named users now have readable local demo passwords. Administrator cannot grant its own permission through HTTP; ordinary CAR roles receive403 on account-management routes.
+
+Publication update: owner-authorised implementation pushed to main at e9e5d1d. Post-publication main tests136passed,0failed,0skipped and production Angular build passed. Human review and external-delivery acceptance remain pending; publication does not certify full compliance.
