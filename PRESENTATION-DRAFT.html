@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Polaris CAR - Presentation</title>
+  <style>
+    :root { --navy:#17324d; --blue:#285f87; --teal:#1b7d78; --orange:#d39a45; --ink:#20384c; --muted:#61758a; --paper:#f3f6f9; --white:#fff; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:#10283d; color:var(--ink); font:18px/1.45 "Segoe UI",Arial,sans-serif; overflow:hidden; }
+    .deck { width:100vw; height:100vh; }
+    .slide { display:none; position:absolute; inset:0; background:var(--paper); padding:7vh 8vw 10vh; overflow:auto; }
+    .slide.active { display:block; }
+    .title-slide { background:linear-gradient(135deg,var(--navy),#315f79); color:white; display:none; align-items:center; }
+    .title-slide.active { display:flex; }
+    .title-slide h1 { color:white; font-size:54px; max-width:900px; }
+    .title-slide p { color:#dceaf2; font-size:24px; }
+    h1,h2,h3 { color:var(--navy); margin:0 0 18px; }
+    h1 { font-size:42px; } h2 { font-size:38px; } h3 { font-size:21px; }
+    .subtitle { color:var(--muted); font-size:19px; }
+    ul { margin:12px 0 0; padding-left:26px; }
+    li { margin:9px 0; }
+    .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:22px; }
+    .grid.three { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .card { background:white; border:1px solid #d5e0e8; border-radius:10px; padding:20px 22px; }
+    .card strong { color:var(--blue); }
+    .badge { display:inline-block; border-radius:999px; background:#e7eff5; color:var(--blue); padding:5px 11px; font-size:15px; font-weight:700; }
+    .say { margin-top:20px; border-left:5px solid var(--orange); background:white; padding:16px 20px; font-size:20px; }
+    .flow { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:8px; margin:28px 0; font-weight:700; color:var(--navy); }
+    .flow span { background:white; border:2px solid #91aab9; border-radius:8px; padding:10px 12px; }
+    .flow b { color:var(--orange); }
+    .diagram { background:white; border:1px solid #d5e0e8; border-radius:10px; padding:24px; text-align:center; }
+    .box { display:inline-block; min-width:200px; border:2px solid var(--blue); border-radius:8px; background:#fafdff; padding:14px 18px; font-weight:700; }
+    .arrow { color:var(--blue); font-size:26px; padding:5px; }
+    table { width:100%; border-collapse:collapse; background:white; font-size:16px; }
+    th,td { border:1px solid #cbd7e2; padding:10px 12px; text-align:left; vertical-align:top; }
+    th { background:#eaf1f7; color:var(--navy); }
+    .warning { background:#fff7e8; border-left:5px solid var(--orange); padding:12px 16px; margin-top:14px; }
+    .controls { position:fixed; z-index:20; right:28px; bottom:20px; display:flex; gap:8px; align-items:center; }
+    .controls button { border:0; border-radius:7px; background:var(--navy); color:white; padding:10px 14px; cursor:pointer; font-size:16px; }
+    .progress { position:fixed; z-index:21; left:0; bottom:0; height:5px; background:var(--orange); transition:width .2s; }
+    .counter { color:white; background:rgba(23,50,77,.85); border-radius:999px; padding:7px 11px; font-size:14px; }
+    code { background:#edf2f5; border-radius:4px; padding:2px 5px; }
+    @media (max-width:900px) {
+      body { font-size:16px; } .slide { padding:5vh 5vw 12vh; }
+      h1 { font-size:34px; } h2 { font-size:31px; } .title-slide h1 { font-size:42px; }
+      .grid,.grid.three { grid-template-columns:1fr; } table { font-size:14px; }
+    }
+    @media print {
+      body { background:white; overflow:visible; } .deck { height:auto; } .slide,.slide.active,.title-slide,.title-slide.active { display:block; position:relative; height:auto; min-height:7.2in; page-break-after:always; padding:.55in; }
+      .controls,.progress { display:none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="deck" id="deck">
+    <section class="slide title-slide active">
+      <div>
+        <span class="badge" style="background:#dce9f1">Hackathon Project</span>
+        <h1>Polaris Corrective Action Requests</h1>
+        <p>From quality issue reporting to investigation, verification and closure</p>
+        <p>Angular 22 · ASP.NET Core 10 · EF Core 10 · SQL Server</p>
+      </div>
+    </section>
+
+    <section class="slide">
+      <h2>1 — The Product</h2>
+      <div class="grid">
+        <div class="card"><h3>Report</h3><p>Initiators create a manufacturing-quality issue with a severity, due date and accountable approver.</p></div>
+        <div class="card"><h3>Investigate</h3><p>Assigned owners record containment, root cause and corrective action.</p></div>
+        <div class="card"><h3>Verify</h3><p>Approvers review evidence and close, return or cancel the request.</p></div>
+        <div class="card"><h3>Trace</h3><p>Users see history, evidence, status changes and read-only final records.</p></div>
+      </div>
+      <div class="say">“The application manages a quality issue from the initial report through investigation and verification.”</div>
+    </section>
+
+    <section class="slide">
+      <h2>2 — The Workflow</h2>
+      <div class="flow">
+        <span>Draft</span><b>→</b><span>Open</span><b>→</b><span>Containment</span><b>→</b>
+        <span>Root Cause</span><b>→</b><span>Corrective Action</span><b>→</b><span>Verification</span><b>→</b><span>Closed</span>
+      </div>
+      <ul>
+        <li>Verification can return work to Corrective Action with a reason.</li>
+        <li>An approver can cancel a non-final request with a reason.</li>
+        <li>Closed and Cancelled requests are read-only.</li>
+        <li>Every transition checks role, assignment and required data.</li>
+      </ul>
+    </section>
+
+    <section class="slide">
+      <h2>3 — Application Roles</h2>
+      <table>
+        <tr><th>Role</th><th>User</th><th>Responsibility</th></tr>
+        <tr><td><strong>Initiator</strong></td><td>Alex Morgan</td><td>Create CARs, edit Drafts, assign work and open requests.</td></tr>
+        <tr><td><strong>Owner</strong></td><td>Sam Taylor</td><td>Record containment, root cause and corrective action.</td></tr>
+        <tr><td><strong>Approver</strong></td><td>Jordan Lee</td><td>Verify, close, return, cancel and reassign requests.</td></tr>
+        <tr><td><strong>Account Admin</strong></td><td>Admin account</td><td>Create and list users; no implicit CAR workflow access.</td></tr>
+      </table>
+      <div class="say">The API also checks permissions and record access. UI hiding is never the security boundary.</div>
+    </section>
+
+    <section class="slide">
+      <h2>4 — Technologies Used</h2>
+      <div class="grid three">
+        <div class="card"><span class="badge">Frontend</span><h3>Angular 22 + TypeScript</h3><p>Forms, role dashboards, CAR detail, evidence upload and browser recovery.</p></div>
+        <div class="card"><span class="badge">Backend</span><h3>ASP.NET Core 10 + C#</h3><p>HTTPS API, authentication, authorization, validation and background work.</p></div>
+        <div class="card"><span class="badge">Data</span><h3>EF Core 10 + SQL Server</h3><p>Persistence, migrations, transactions and optimistic concurrency.</p></div>
+        <div class="card"><span class="badge">Identity</span><h3>ASP.NET Core Identity</h3><p>Password hashing, account protection and role membership.</p></div>
+        <div class="card"><span class="badge">Testing</span><h3>xUnit + Browser Tests</h3><p>Backend unit/integration checks and user workflow verification.</p></div>
+        <div class="card"><span class="badge">Hosting</span><h3>Local modular monolith</h3><p>The API serves the built Angular application. No Docker or Azure deployment is required locally.</p></div>
+      </div>
+    </section>
+
+    <section class="slide">
+      <h2>5 — Architecture</h2>
+      <div class="diagram">
+        <div class="box">Browser / Angular</div>
+        <div class="arrow">↓ HTTPS</div>
+        <div class="box">Car.Api: controllers, authentication, HTTP responses</div>
+        <div class="arrow">↓</div>
+        <div class="box">Car.Application: CAR use cases and contracts</div>
+        <div class="arrow">↓</div>
+        <div class="box">Car.Domain: entities and workflow rules</div>
+        <div class="arrow">↕ infrastructure adapters</div>
+        <div class="box">Car.Infrastructure: EF/SQL, Identity, evidence storage, notifications</div>
+      </div>
+    </section>
+
+    <section class="slide">
+      <h2>6 — Team Ownership</h2>
+      <table>
+        <tr><th>Member</th><th>Main responsibility</th><th>Technology</th><th>What to demonstrate</th></tr>
+        <tr><td><strong>Member 1</strong></td><td>Backend and workflow</td><td>ASP.NET Core, C#, EF Core</td><td>API endpoints, role checks, state transitions and audit staging.</td></tr>
+        <tr><td><strong>Member 2</strong></td><td>Frontend</td><td>Angular, TypeScript</td><td>Login, dashboards, forms, uploads and role-specific UI.</td></tr>
+        <tr><td><strong>Member 3</strong></td><td>Database and infrastructure</td><td>SQL Server, EF Core</td><td>Migrations, persistence, private storage and configuration.</td></tr>
+        <tr><td><strong>Member 4</strong></td><td>Integration, testing and hosting</td><td>xUnit, HTTPS, LAN scripts</td><td>Automated tests, setup scripts, readiness checks and team sharing.</td></tr>
+      </table>
+      <div class="say">Each member should explain one feature, one technology, one challenge and one verified result.</div>
+    </section>
+
+    <section class="slide">
+      <h2>7 — Data, Consistency and Audit</h2>
+      <div class="grid">
+        <div class="card"><strong>Cars</strong><p>Current request fields and workflow status.</p></div>
+        <div class="card"><strong>CarHistory</strong><p>Actor, timestamp and field/status changes.</p></div>
+        <div class="card"><strong>Attachments</strong><p>Private evidence metadata and soft deletion.</p></div>
+        <div class="card"><strong>NotificationOutbox</strong><p>Queued delivery and retry state.</p></div>
+      </div>
+      <ul>
+        <li>SQL rowversion rejects stale conflicting saves.</li>
+        <li>A business change, audit entry and notification share one transaction.</li>
+        <li>Idempotency protects repeated create requests from duplicate CARs.</li>
+      </ul>
+    </section>
+
+    <section class="slide">
+      <h2>8 — The User Experience</h2>
+      <div class="grid">
+        <div class="card"><h3>Initiator Queue</h3><p>Drafts to complete and requests awaiting assignment or other action.</p></div>
+        <div class="card"><h3>Owner Queue</h3><p>Assigned investigations and corrective actions.</p></div>
+        <div class="card"><h3>Approver Queue</h3><p>Requests ready for verification or administrative oversight.</p></div>
+        <div class="card"><h3>Shared CAR Detail</h3><p>Relevant stage controls, evidence, history and server-approved actions.</p></div>
+      </div>
+      <div class="say">The dashboard answers “What do I need to do next?”; queue data is filtered by the server.</div>
+    </section>
+
+    <section class="slide">
+      <h2>9 — Security and Evidence</h2>
+      <ul>
+        <li>HTTPS and Secure, HttpOnly browser session cookies.</li>
+        <li>Eight-hour sliding inactivity expiry; refresh restores the session.</li>
+        <li>Role/status and security changes invalidate sessions appropriately.</li>
+        <li>JWT validation remains available for API clients.</li>
+        <li>Evidence allows 20 MiB per file and 20 active files per CAR.</li>
+        <li>Private encrypted storage and authorized audited downloads.</li>
+      </ul>
+      <div class="warning"><strong>Clarification:</strong> 20 MiB means 20,971,520 bytes. This is not antivirus or malware scanning.</div>
+    </section>
+
+    <section class="slide">
+      <h2>10 — Notifications and Integrations</h2>
+      <div class="grid">
+        <div class="card"><strong>Transactional outbox</strong><p>Workflow events are queued with the business change.</p></div>
+        <div class="card"><strong>Background retry</strong><p>A separate worker attempts delivery and retries failures.</p></div>
+        <div class="card"><strong>Email</strong><p>Azure Communication Services is the provider; Gmail SMTP is optional for Development tests.</p></div>
+        <div class="card"><strong>Other integrations</strong><p>Teams adapter and Application Insights require approved configuration.</p></div>
+      </div>
+      <div class="say">Saving a CAR does not depend on email availability. External delivery is not claimed unless credentials and inbox delivery are verified.</div>
+    </section>
+
+    <section class="slide">
+      <h2>11 — Error Handling and Recovery</h2>
+      <table>
+        <tr><th>Situation</th><th>Application response</th></tr>
+        <tr><td>Backend unavailable</td><td>Explain connection failure and offer Check connection.</td></tr>
+        <tr><td>Invalid login</td><td>Keep sign-in visible with a clear validation message.</td></tr>
+        <tr><td>Permission denied</td><td>Explain restricted access.</td></tr>
+        <tr><td>Stale conflicting save</td><td>Preserve input and offer explicit reload.</td></tr>
+        <tr><td>Invalid or oversized upload</td><td>Explain accepted input and the 20 MiB limit.</td></tr>
+        <tr><td>Too many attempts</td><td>Ask the user to wait.</td></tr>
+      </table>
+    </section>
+
+    <section class="slide">
+      <h2>12 — Live Demonstration</h2>
+      <ol>
+        <li>Alex creates a synthetic CAR and adds meaningful evidence.</li>
+        <li>Alex assigns Sam as owner and Jordan as approver.</li>
+        <li>Alex saves and opens the request.</li>
+        <li>Sam records containment, root cause and corrective action.</li>
+        <li>Sam submits work for verification.</li>
+        <li>Jordan closes the request or returns it with a reason.</li>
+        <li>Show history, evidence access, audit and final read-only state.</li>
+      </ol>
+      <div class="warning">Use only synthetic data. Never display passwords or private certificates on slides.</div>
+    </section>
+
+    <section class="slide">
+      <h2>13 — Verification and Remaining Work</h2>
+      <div class="grid">
+        <div class="card"><h3>Verified Locally</h3>
+          <ul><li>170 backend tests passed</li><li>6 frontend error-mapping tests passed</li><li>Angular production build passed</li><li>Three-role workflow and access checks</li><li>Browser login, sessions and upload boundaries</li></ul>
+        </div>
+        <div class="card"><h3>Remaining</h3>
+          <ul><li>Verify real notification delivery</li><li>Complete file hardening</li><li>Add deeper database/outbox tests</li><li>Prepare deployment and human acceptance</li></ul>
+        </div>
+      </div>
+      <div class="say">The application is locally functional and verified. It is not production-certified yet.</div>
+    </section>
+
+    <section class="slide title-slide">
+      <div>
+        <h1>Questions and Live Demo</h1>
+        <p>Polaris CAR</p>
+        <p>Demonstrate role handoffs and one denied action.</p>
+      </div>
+    </section>
+  </main>
+
+  <div class="progress" id="progress"></div>
+  <div class="controls">
+    <span class="counter" id="counter"></span>
+    <button id="prev" aria-label="Previous slide">←</button>
+    <button id="next" aria-label="Next slide">→</button>
+  </div>
+
+  <script>
+    const slides = [...document.querySelectorAll('.slide')];
+    let index = 0;
+    function show(next) {
+      index = Math.max(0, Math.min(slides.length - 1, next));
+      slides.forEach((slide, i) => slide.classList.toggle('active', i === index));
+      document.getElementById('counter').textContent = `${index + 1} / ${slides.length}`;
+      document.getElementById('progress').style.width = `${((index + 1) / slides.length) * 100}%`;
+    }
+    document.getElementById('prev').onclick = () => show(index - 1);
+    document.getElementById('next').onclick = () => show(index + 1);
+    document.addEventListener('keydown', event => {
+      if (event.key === 'ArrowRight' || event.key === 'PageDown' || event.key === ' ') show(index + 1);
+      if (event.key === 'ArrowLeft' || event.key === 'PageUp') show(index - 1);
+      if (event.key === 'Home') show(0);
+      if (event.key === 'End') show(slides.length - 1);
+    });
+    show(0);
+  </script>
+</body>
+</html>
