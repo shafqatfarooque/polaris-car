@@ -8,6 +8,7 @@ public interface IAttachmentStore
 {
  Task<StoredEvidence> WriteAsync(Stream input,CancellationToken ct);
  Stream Open(string key);
+ void Discard(string key);
  bool Ready {get;}
 }
 // Authenticated 64 KiB chunks avoid buffering whole uploads or storing plaintext.
@@ -32,6 +33,7 @@ public sealed class PrivateFileStore(IDataProtectionProvider protection,IConfigu
  }
  private static async Task Frame(Stream output,byte[] bytes,CancellationToken ct){var length=new byte[4];BinaryPrimitives.WriteInt32LittleEndian(length,bytes.Length);await output.WriteAsync(length,ct);await output.WriteAsync(bytes,ct);}
  private IDataProtector Protector(string key,int index)=>protection.CreateProtector("CAR-evidence-v1",key,index.ToString(System.Globalization.CultureInfo.InvariantCulture));
+ public void Discard(string key) { if(!Guid.TryParseExact(key,"N",out _)) throw new InvalidDataException("Invalid evidence reference."); File.Delete(Path.Combine(Root,key)); }
  public Stream Open(string key)
  {
   if(!Guid.TryParseExact(key,"N",out _))throw new InvalidDataException("Invalid evidence reference.");
@@ -55,3 +57,4 @@ public sealed class PrivateFileStore(IDataProtectionProvider protection,IConfigu
   public override long Position{get=>throw new NotSupportedException();set=>throw new NotSupportedException();}public override void Flush(){}public override long Seek(long o,SeekOrigin s)=>throw new NotSupportedException();public override void SetLength(long v)=>throw new NotSupportedException();public override void Write(byte[] b,int o,int c)=>throw new NotSupportedException();
  }
 }
+

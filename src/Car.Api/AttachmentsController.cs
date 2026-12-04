@@ -33,8 +33,9 @@ public sealed class AttachmentsController(CarDb db,CarService service,IAttachmen
   var name=Path.GetFileName(raw.Replace('\\','/'));name=new string(name.Where(c=>!char.IsControl(c)).Take(200).ToArray());
   if(!EvidenceRules.Types.ContainsKey(Path.GetExtension(name)))throw new ApiFault(400,"File type is not allowed.");
   var stored=await store.WriteAsync(section.Body,ct);
-  using var content=store.Open(stored.Key);var type=await EvidenceRules.ValidateAsync(name,stored.Size,content,ct);
-  if(await reader.ReadNextSectionAsync(ct)!=null)throw new ApiFault(400,"Upload one file per request.");
+  string type;
+  try { using var content=store.Open(stored.Key); type=await EvidenceRules.ValidateAsync(name,stored.Size,content,ct); } catch { store.Discard(stored.Key); throw; }
+  if(await reader.ReadNextSectionAsync(ct)!=null) { store.Discard(stored.Key); throw new ApiFault(400,"Upload one file per request."); }
   var attachment=new Attachment{CarId=id,OriginalName=name,StorageKey=stored.Key,ContentType=type,SizeBytes=stored.Size,Sha256=stored.Hash,UploadedBy=Actor.Id,UploadedAtUtc=clock.GetUtcNow()};
   db.Attachments.Add(attachment);service.Audit(car,Actor,"AttachmentAdded",null,JsonSerializer.Serialize(new{attachment.Id,name,stored.Size,stored.Hash}));
   db.Entry(car).Property(x=>x.Title).IsModified=true;await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);
@@ -54,4 +55,5 @@ public sealed class AttachmentsController(CarDb db,CarService service,IAttachmen
   db.Entry(car).Property(x=>x.Title).IsModified=true;await db.SaveChangesAsync(ct);return Ok(new{rowVersion=Convert.ToBase64String(car.RowVersion)});
  }
 }
+
 

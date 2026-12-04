@@ -12,7 +12,7 @@ using Microsoft.IdentityModel.Tokens;
 using Azure.Monitor.OpenTelemetry.AspNetCore;
 
 var builder=WebApplication.CreateBuilder(args);
-builder.Configuration.AddUserSecrets<Program>(optional:true);
+// Default builder loads User Secrets only in Development; environment overrides remain authoritative.
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddDbContext<CarDb>(o=>o.UseSqlServer(builder.Configuration.GetConnectionString("CarDb")??"Server=.\\SQLEXPRESS;Database=PolarisCar;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;"));
 builder.Services.AddIdentityCore<AppUser>(o=>{o.Password.RequiredLength=12;o.User.RequireUniqueEmail=true;o.Lockout.MaxFailedAccessAttempts=5;o.Lockout.DefaultLockoutTimeSpan=TimeSpan.FromMinutes(10);})
@@ -64,4 +64,5 @@ app.Map("/api/{**path}", () => Results.NotFound()).RequireAuthorization("CarRole
 app.MapFallbackToFile("index.html").AllowAnonymous();
 app.Run();
 public partial class Program { }
+
 
