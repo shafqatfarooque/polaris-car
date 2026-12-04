@@ -41,7 +41,7 @@ Configure a random `Jwt:SigningKey` of at least 32 bytes using local .NET User S
 Apply the reviewed migration explicitly; startup does not change the schema:
 
 ```powershell
-dotnet tool run dotnet-ef database update --project src/Car.Api
+dotnet tool run dotnet-ef database update --project src/Car.Infrastructure --startup-project src/Car.Api
 ```
 
 Set `CAR_BOOTSTRAP_PASSWORD` privately in the current process and import the supplied snapshots:
@@ -68,7 +68,7 @@ dotnet test tests/Car.Tests/Car.Tests.csproj
 npm --prefix src/Car.Ui run build
 ```
 
-Close an app process using the same build configuration before rebuilding locked DLLs, or test using the other configuration. The latest run passed 136 tests with none skipped. Tests use fake senders/no live provider sends. See [slide-by-slide acceptance](docs/SLIDE-BY-SLIDE-ACCEPTANCE.md) for evidence and the remaining gaps.
+Close an app process using the same build configuration before rebuilding locked DLLs, or test using the other configuration. The latest run passed 146 tests with none skipped. Tests use fake senders/no live provider sends. See [slide-by-slide acceptance](docs/SLIDE-BY-SLIDE-ACCEPTANCE.md) for evidence and the remaining gaps.
 
 ## Storage and integrations
 

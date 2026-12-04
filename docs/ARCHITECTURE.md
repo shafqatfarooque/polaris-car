@@ -1,93 +1,125 @@
-# Monolithic architecture and folder structure
+# Modular monolith architecture
 
-CAR is a layered monolith: one ASP.NET Core host serves the compiled Angular UI, executes application/domain rules, uses one SQL Server database, stores evidence privately and runs notification/reminder workers in the same process. Multiple source projects do not make it microservices. There are no independently deployed services, network calls between application layers, or extra databases.
+CAR is a single deployed ASP.NET Core backend with a same-origin Angular frontend and one SQL Server database. Domain, Application and Infrastructure are libraries inside that deployment, not separate services. There is no inter-service network, distributed transaction, mediator, generic repository or new infrastructure requirement.
+
+## Current project structure
 
 ```text
-polaris-car/
-|-- Car.sln
-|-- global.json
-|-- dotnet-tools.json
-|-- src/
-|   |-- Car.Api/                       # Single executable / composition root
-|   |   |-- Program.cs                # DI, JWT, HTTP pipeline and CLI entry points
-|   |   |-- appsettings.json           # Nonsecret local defaults
-|   |   |-- Controllers/              # HTTP endpoints and permission checks
-|   |   |-- Contracts/                # Validated request DTOs
-|   |   |-- Application/              # CAR orchestration, audit and outbox enqueue
-|   |   |-- Infrastructure/
-|   |   |   |-- Persistence/          # EF Core DbContext/entities/design-time factory
-|   |   |   |-- Storage/              # Private encrypted evidence store
-|   |   |   |-- Notifications/        # Email/Teams adapters, outbox and reminder workers
-|   |   |   `-- Provisioning/         # Protected seed and local account commands
-|   |   |-- Migrations/               # Versioned SQL Server schema migrations
-|   |   `-- wwwroot/                  # Generated Angular output; ignored by Git
-|   |-- Car.Domain/                   # Pure C# business rules; no EF/HTTP dependencies
-|   |   |-- Entities/                 # CorrectiveAction
-|   |   |-- Enums/                    # CarStatus and Severity
-|   |   |-- Security/                 # Actor and inherited business roles
-|   |   |-- Workflow/                 # CarWorkflow, RuleResult and sources
-|   |   |-- Evidence/                 # EvidenceRules
-|   |   `-- Notifications/            # NotificationRules
-|   `-- Car.Ui/                       # Angular frontend source and package lock
-|       |-- public/assets/            # Local Polaris logo
-|       `-- src/
-|           |-- app/                  # Templates, UI behavior, API client, component CSS
-|           `-- styles.css            # Global typography and form styles
-|-- tests/Car.Tests/                   # Domain, API security, storage and adapter tests
-|-- data/car-seed.csv                  # Original supplied synthetic snapshots
-|-- docs/                             # Requirements, decisions, runbooks and verification
-|-- briefing-deck/                    # Original briefing PDF
-|-- DESIGN-PHASE.html                 # Consolidated user-selected design baseline
-|-- README.md
-|-- RUN-LOCAL.md
-|-- PROJECT-MEMORY.md
-|-- .local/                           # Ignored machine-specific runtime data and secrets
-|   |-- evidence/
-|   |-- keys/
-|   |-- browser/                      # Local Playwright tooling
-|   `-- *ACCESS.txt                    # Private synthetic demo credentials
-`-- tmp/                              # Ignored temporary scripts, renders and screenshots
+Car.sln
+src/
+  Car.Api/                            # Only backend executable
+    Controllers/                      # Existing HTTP routes, auth, request coordination
+    Program.cs                        # Composition root and HTTP pipeline
+    appsettings.json                  # Nonsecret local defaults
+    wwwroot/                          # Generated Angular output; ignored
+  Car.Application/                    # References Domain only; no NuGet dependencies
+    Features/
+      Cars/
+        CarService.cs                 # Shared CAR use-case operations
+        CarServiceOptions.cs          # Plant timezone and public origin
+        Contracts/                    # CAR request DTOs; wire shapes unchanged
+        Ports/                        # Focused persistence/role lookup boundaries
+      Accounts/                       # Account role policy and create-account contract
+      Authentication/Contracts/       # Login request
+    Common/ApiFault.cs                # Existing status-bearing operation error
+  Car.Domain/                         # No project/package references
+    Entities/                         # CorrectiveAction
+    Enums/                            # Status and severity
+    Security/                         # Actor and business role inheritance
+    Workflow/                         # Transitions and required evidence
+    Evidence/                         # File allowlist/content rules
+    Notifications/                    # Event recipients and safe payload rules
+  Car.Infrastructure/                 # References Application and Domain
+    Persistence/
+      CarDb.cs                        # EF/Identity DbContext
+      EfCarPersistence.cs             # Implements scoped CAR persistence port
+      Migrations/                     # Existing migration IDs/model; unchanged SQL
+      ...                             # Existing mapped entities/design-time factory
+    Identity/IdentityRoleDirectory.cs  # Implements application role-lookup port
+    Storage/                          # Private encrypted evidence storage
+    Notifications/                    # ACS/Teams provider adapters and sender contracts
+    Outbox/                           # Retry dispatcher
+    BackgroundJobs/                   # Reminder worker
+    Provisioning/                     # Protected local seed/user commands
+    DependencyInjection.cs            # AddCarInfrastructure registration
+  Car.Ui/                             # Angular frontend, package/lock/config retained
+    public/assets/                    # Polaris branding
+    src/app/
+      core/http/api.ts                # Existing central HTTP client and memory-only JWT
+      core/models/car.models.ts       # Typed API data models
+      layout/                         # Existing root shell, template and component CSS
+      app.config.ts                   # Frontend providers
+      app.routes.ts                   # Existing routing configuration
+    src/styles.css                    # Global typography/forms
+    src/main.ts                       # Bootstrap
+ tests/Car.Tests/                     # Existing test project; no new test package
+    Unit/Domain/                      # Workflow/recipient/file-rule tests
+    Unit/Application/                 # CAR staging/version/role/dedup regression tests
+    Unit/Notifications/               # Teams payload/routing tests
+    Integration/Api/                  # WebApplicationFactory security tests
+    Integration/Storage/              # Encrypted filesystem tests
+    Architecture/                     # Assembly dependency and single-host tests
+ docs/                                # Requirements, reviews, decisions and runbooks
+ data/car-seed.csv                     # Original supplied snapshots
+ briefing-deck/                        # Original use-case PDF
+ DESIGN-PHASE.html                    # User-selected original design baseline
+ .local/                              # Ignored private credentials/evidence/keys/tooling
+ tmp/                                 # Ignored temporary verification artifacts
 ```
 
-## Boundaries
+## Project dependency diagram
 
-- Controllers translate HTTP inputs/results and enforce endpoint policies. Application orchestrates CAR operations and atomic audit/outbox changes.
-- Domain defines workflow, role inheritance, evidence limits and notification recipients. It references neither ASP.NET Core nor EF Core.
-- Infrastructure implements persistence, encrypted files and external notification adapters. Program.cs composes them into one local process.
-- Angular calls the same-origin host through its central bearer-token API service. The host serves its production build; no separate production frontend server is needed.
-- The SQL Server database is `.\SQLEXPRESS / PolarisCar`. Attachment bytes are outside SQL and outside wwwroot.
+An arrow means a compile-time project reference, not an HTTP call.
 
-## Implementation choices
+```mermaid
+graph TD
+    Api[Car.Api - executable] --> Application[Car.Application]
+    Api --> Infrastructure[Car.Infrastructure]
+    Application --> Domain[Car.Domain]
+    Infrastructure --> Application
+    Infrastructure --> Domain
+    Tests[Car.Tests] --> Api
+    Tests --> Domain
+    Ui[Car.Ui - Angular] -. HTTPS and JWT .-> Api
+    Infrastructure -. EF Core .-> SQL[(SQL Server)]
+```
 
-Folders separate responsibilities inside the API project; a new project is not required for each folder. C# namespaces now mirror the API layer folders, such as Car.Api.Controllers, Car.Api.Application and Car.Api.Infrastructure.Persistence. Shared global imports keep layer types visible to the host and tests. Migration metadata retains its original context identity and migrations stay at the project root. Migrations remain at the conventional project-root path.
+Car.Tests can reach application/infrastructure types through the API project's transitive references. Architecture tests explicitly assert that Domain has no outward project/framework dependency, Application references only Domain, Infrastructure never references the executable, and the API is the sole backend entry point.
 
-The Domain project remains deliberately small. Splitting it into empty layers, adding generic repositories over EF Core or introducing microservices would not improve this local use case. Larger Angular feature/component extraction can happen when behavior changes warrant it; this update does not claim that the single root component is already split into feature modules.
+## Explain a request
 
-## Runtime and repository hygiene
+1. Angular sends a request with the in-memory JWT over same-origin HTTPS.
+2. API authentication/authorization checks the token and CAR role. Existing controllers retain their routes, DTOs, endpoint policies and transaction ownership.
+3. Application coordinates loading, assignment validation, version checks, CAR view construction, audit staging and safe notification enqueueing.
+4. Domain checks workflow, ownership, required fields and business role inheritance without EF/HTTP dependencies.
+5. Infrastructure implements application ports using the same scoped DbContext and Identity user manager. It stages history/outbox changes on the existing unit of work; it does not add an extra SaveChanges or commit.
+6. The controller's existing EF transaction/SaveChanges commits the CAR, audit and outbox. The background dispatcher sends committed notifications later. A provider failure never rolls back the CAR action.
 
-.local and tmp are not application layers. They hold private local runtime data and verification artifacts and are ignored by Git. bin, obj, node_modules, .angular and wwwroot build output are also ignored. Never move keys, demo passwords or evidence into tracked source folders.
+Read Program.cs, Controllers/CarsController.cs, Car.Application/Features/Cars/CarService.cs, Car.Domain/Workflow/CarWorkflow.cs, Car.Infrastructure/Persistence/EfCarPersistence.cs, then Car.Infrastructure/Outbox/OutboxDispatcher.cs.
 
-Legacy untracked DESIGN-PHASE.md, ER-DIAGRAM.html and TEAM-TASKS.html were preserved; DESIGN-PHASE.html remains the consolidated design document. No original source PDF or seed CSV was deleted.
+## Why these abstractions exist
 
-## Verification
+ICarPersistence isolates the existing application service from concrete EF entities/tracking APIs. Its narrow operations find a CAR, stage its original version, stage an audit entry and stage/check a notification; the caller still owns commit. AuditEntry/PendingNotification are immutable port values, not duplicate mapped entities.
 
-After folder moves:136tests passed,zero failed,zero skipped. Angular production build passed without warnings. Browser check at1920px confirmed dashboard starts at(0,0) and fills viewport width;390px mobile check found no page-width overflow. No database migration was introduced by this source reorganisation.
+IRoleDirectory isolates role lookup from UserManager<AppUser>. These two ports remove actual outgoing dependencies and permit focused application regression tests. No interface was introduced for every class. Existing storage/sender interfaces remain in Infrastructure because their consumers are currently host/adapter code; Application does not reference them.
 
-## Explain the flow in one minute
+## Compatibility and migrations
 
-1. **Angular UI** displays screens and sends JSON over HTTPS with the signed JWT.
-2. **Controllers** authenticate/authorize requests, accept validated Contracts, load the relevant record and invoke application/domain rules.
-3. **Application** coordinates shared CAR loading, concurrency checks, assignment validation, audit writing and safe notification enqueueing.
-4. **Domain** decides whether a transition is permitted for the actor, current stage and required evidence. It has no database or HTTP dependency.
-5. **Infrastructure** supplies EF Core/SQL Server, encrypted files and external delivery. A single EF SaveChanges transaction commits CAR, history and outbox changes together.
-6. **Background workers** deliver committed outbox messages later and schedule due-date reminders. Delivery failure does not reverse the saved CAR action.
+Existing public namespaces are intentionally retained for moved implementation and request types. For example, Car.Api.Application.CarService now physically belongs to the Car.Application assembly. This temporary historical prefix avoids a broad source compatibility rename; assembly boundaries enforce actual dependencies. Newly introduced ports use Car.Application and adapters use Car.Infrastructure namespaces. The convention is documented rather than pretending all namespaces already match project names.
 
-Read in this order: Program.cs -> Controllers/CarsController.cs -> Application/CarService.cs -> Car.Domain/Workflow/CarWorkflow.cs -> Infrastructure/Persistence/CarDb.cs -> Infrastructure/Notifications/OutboxDispatcher.cs.
+CarDb and mapped entities retain their CLR names and namespace identities. Migrations moved with persistence, preserving their IDs, namespace and generated operations. The design-time factory is in Infrastructure. Use:
 
-Example: when the Owner submits Verification, CarsController validates the version and calls CarWorkflow.Check. The workflow requires the assigned Owner and a corrective action plan. The action changes the status, appends history and adds an outbox notification. SQL commits all three; the worker later sends the message.
+```powershell
+dotnet tool run dotnet-ef migrations list --project src/Car.Infrastructure --startup-project src/Car.Api
+dotnet tool run dotnet-ef database update --project src/Car.Infrastructure --startup-project src/Car.Api
+```
 
-## Reading conventions
+The API still owns UserSecretsId and runtime content root. Existing database, private keys/evidence paths, same-origin frontend output and protected CLI commands retain their behavior. No database update or new migration was needed by this refactor. Before/after migration SQL is identical; EF reports no pending model changes.
 
-Each API controller, DTO, persistence entity and background worker has its own file. C# uses four-space indentation; Angular uses two spaces. .editorconfig records these conventions. Multi-statement one-line methods and compressed templates/styles were expanded with the installed formatters.
+## Pragmatic limits
 
-This is a pragmatic layered monolith, not strict dependency-inverted Clean Architecture. Controllers still contain endpoint orchestration, and CarService intentionally uses EF/Identity within the same backend project. Folder/namespace separation does not claim compile-time isolation between those API layers. Domain is the enforced separate library. No generic repository or additional deployment was introduced.
+This is a modular monolith with feature-oriented application organization, not a claim of fully isolated bounded contexts. Controllers still query EF and coordinate some endpoint transactions. Extracting every operation into handlers or adding repositories would expand scope and risk business changes, so this refactor deliberately does not do that.
+
+The Angular shell is still a large stateful component; its API/models and physical layout responsibilities are separated, but extracting independent feature components needs a separate focused change and browser coverage. Existing unused SQLite test dependency is retained rather than silently altering the test dependency baseline. Existing tests lack complete database/outbox/reminder/attachment-race coverage, and the test factory's process-wide environment setup is a further improvement opportunity.
+
+Requirement documents and earlier decision/review records remain preserved as history. Current commands are in README/RUN-LOCAL and current assessment/validation is in REFACTOR-REVIEW.md. Untracked legacy presentation files were neither deleted nor added. No credentials, runtime evidence, generated output or .local/tmp data is committed.

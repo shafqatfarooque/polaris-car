@@ -28,7 +28,7 @@ That command also displays the signing key: do not share the output or screensho
 ```powershell
 dotnet tool restore
 dotnet restore
-dotnet tool run dotnet-ef database update --project src/Car.Api
+dotnet tool run dotnet-ef database update --project src/Car.Infrastructure --startup-project src/Car.Api
 ```
 
 Bootstrap is developer-only and requires CAR_BOOTSTRAP_PASSWORD supplied locally. Do not change the existing seeded password by re-running import; existing users are preserved.

@@ -1,4 +1,5 @@
-using Microsoft.Agents.Hosting.AspNetCore;
+using Car.Infrastructure;
+using Car.Application.Features.Cars;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Security.Claims;
@@ -8,8 +9,6 @@ using Car.Api;
 using Car.Domain;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.DataProtection;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Azure.Monitor.OpenTelemetry.AspNetCore;
@@ -17,9 +16,6 @@ using Azure.Monitor.OpenTelemetry.AspNetCore;
 var builder = WebApplication.CreateBuilder(args);
 // Default builder loads User Secrets only in Development; environment overrides remain authoritative.
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddDbContext<CarDb>(o => o.UseSqlServer(builder.Configuration.GetConnectionString("CarDb") ?? "Server=.\\SQLEXPRESS;Database=PolarisCar;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;"));
-builder.Services.AddIdentityCore<AppUser>(o => { o.Password.RequiredLength = 12; o.User.RequireUniqueEmail = true; o.Lockout.MaxFailedAccessAttempts = 5; o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(10); })
- .AddRoles<IdentityRole>().AddEntityFrameworkStores<CarDb>().AddDefaultTokenProviders();
 var signingKey = builder.Configuration["Jwt:SigningKey"];
 // CLI migration/bootstrap may run without web authentication secrets; serving HTTP never may.
 var cli = args.Contains("--configure-local-access") || args.Contains("--provision-demo-users") || args.Contains("--bootstrap") || args.Contains("--migrate") || AppDomain.CurrentDomain.GetAssemblies().Any(a => a.GetName().Name == "Microsoft.EntityFrameworkCore.Design");
@@ -62,15 +58,8 @@ builder.Services.AddControllers().AddJsonOptions(o => o.JsonSerializerOptions.Co
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddScoped<CarService>();
-var keyFolder = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, "../../.local/keys"));
-Directory.CreateDirectory(keyFolder);
-var dataProtection = builder.Services.AddDataProtection().SetApplicationName("polaris-car").PersistKeysToFileSystem(new DirectoryInfo(keyFolder));
-if (OperatingSystem.IsWindows()) dataProtection.ProtectKeysWithDpapi();
-builder.Services.AddSingleton<IAttachmentStore, PrivateFileStore>();
-builder.Services.AddScoped<INotificationSender, ConfiguredNotificationSender>();
-builder.Services.AddScoped<ITeamsNotificationSender, TeamsNotificationSender>();
-if (builder.Configuration.GetValue<bool>("Notifications:Teams:Enabled")) builder.Services.AddAgentCore<CloudAdapter>();
-if (!cli) { builder.Services.AddHostedService<OutboxDispatcher>(); builder.Services.AddHostedService<ReminderJob>(); }
+builder.Services.AddSingleton(new CarServiceOptions(builder.Configuration["PlantTimeZone"] ?? "Asia/Kolkata", builder.Configuration["PublicOrigin"] ?? "https://localhost:7443"));
+builder.Services.AddCarInfrastructure(builder.Configuration, builder.Environment.ContentRootPath, cli);
 if (!string.IsNullOrWhiteSpace(builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"])) builder.Services.AddOpenTelemetry().UseAzureMonitor();
 builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 27 * 1024 * 1024);
 var app = builder.Build();

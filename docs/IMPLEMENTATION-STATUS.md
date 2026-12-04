@@ -19,3 +19,5 @@ Remaining acceptance gaps: deeper image/PDF/HEIC content parsing; comprehensive 
 Account administrator screen implemented and verified through browser user creation. Three named users now have readable local demo passwords. Administrator cannot grant its own permission through HTTP; ordinary CAR roles receive403 on account-management routes.
 
 Publication update: owner-authorised implementation pushed to main at e9e5d1d. Post-publication main tests136passed,0failed,0skipped and production Angular build passed. Human review and external-delivery acceptance remain pending; publication does not certify full compliance.
+
+Architecture refactor: backend now has Domain/Application/Infrastructure libraries plus the single API host.146tests pass, production UI build passes, EF model has no pending changes and migration SQL is identical. See REFACTOR-REVIEW.md for detailed audit, moves, dependency checks and retained concerns. Latest SQL smoke CAR:CAR-2026-0023.

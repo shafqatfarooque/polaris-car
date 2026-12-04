@@ -2,24 +2,6 @@
   "version": 1,
   "dependencies": {
     "net10.0": {
-      "Azure.Communication.Email": {
-        "type": "Direct",
-        "requested": "[1.1.0, )",
-        "resolved": "1.1.0",
-        "contentHash": "yR0QWbrvM/RvOxrkFWaPqzltAiF/MGoVhjm++UkEpXvN00Brc/LevJXeg2BUVbIucoxx+kKW7HTAzGKspFh8Vg==",
-        "dependencies": {
-          "Azure.Core": "1.49.0"
-        }
-      },
-      "Azure.Identity": {
-        "type": "Direct",
-        "requested": "[1.21.0, )",
-        "resolved": "1.21.0",
-        "contentHash": "GeFv8sGwRKvDKwI2WFy8r0mhmlxEVZg24Sit2NogTjiSO8RVjllWM65OT6e1sKjOvG8V74y7hAbaELUUPjZQSw==",
-        "dependencies": {
-          "Azure.Core": "1.53.0"
-        }
-      },
       "Azure.Monitor.OpenTelemetry.AspNetCore": {
         "type": "Direct",
         "requested": "[1.6.0, )",
@@ -33,39 +15,6 @@
           "OpenTelemetry.Instrumentation.Http": "1.15.1"
         }
       },
-      "CsvHelper": {
-        "type": "Direct",
-        "requested": "[33.1.0, )",
-        "resolved": "33.1.0",
-        "contentHash": "kqfTOZGrn7NarNeXgjh86JcpTHUoeQDMB8t9NVa/ZtlSYiV1rxfRnQ49WaJsob4AiGrbK0XDzpyKkBwai4F8eg=="
-      },
-      "Microsoft.Agents.Authentication.Msal": {
-        "type": "Direct",
-        "requested": "[1.9.205, )",
-        "resolved": "1.9.205",
-        "contentHash": "aNQ9KdSGxlVZLs7FNN6DK5AuKXlmrHPSgQ5JpdoUt4SDsu9oU/YMTRn/AsaYfpddgrjxAip+K2FIio/PZ5dIwg==",
-        "dependencies": {
-          "Microsoft.Agents.Authentication": "1.9.205",
-          "Microsoft.Identity.Client": "4.90.0",
-          "Microsoft.Identity.Web.Certificateless": "4.3.0",
-          "Microsoft.IdentityModel.Abstractions": "8.22.0",
-          "Microsoft.IdentityModel.LoggingExtensions": "8.22.0",
-          "System.Configuration.ConfigurationManager": "10.0.13",
-          "System.Runtime.Caching": "10.0.13"
-        }
-      },
-      "Microsoft.Agents.Hosting.AspNetCore": {
-        "type": "Direct",
-        "requested": "[1.9.205, )",
-        "resolved": "1.9.205",
-        "contentHash": "bajMSxxqAoPtETTKhXV5KnXQxbenwNNUKNvkfqUrskSfpy+QDXB2lCT98R0yt7XvA+EyOMPETpKJzaMjXVzfJQ==",
-        "dependencies": {
-          "Microsoft.Agents.Builder": "1.9.205",
-          "Microsoft.AspNetCore.Authentication.JwtBearer": "8.0.29",
-          "Microsoft.IdentityModel.Validators": "8.22.0",
-          "System.IdentityModel.Tokens.Jwt": "8.22.0"
-        }
-      },
       "Microsoft.AspNetCore.Authentication.JwtBearer": {
         "type": "Direct",
         "requested": "[10.0.15, )",
@@ -73,15 +22,6 @@
         "contentHash": "Y8VbPrQuABpTkMrqO/K2URdfqBBheri/YDcB+sO530arpqsy7vsd/go/YfEP8XaRkACWPQV2gPxedl7dnxp0zg==",
         "dependencies": {
           "Microsoft.IdentityModel.Protocols.OpenIdConnect": "8.19.2"
-        }
-      },
-      "Microsoft.AspNetCore.Identity.EntityFrameworkCore": {
-        "type": "Direct",
-        "requested": "[10.0.15, )",
-        "resolved": "10.0.15",
-        "contentHash": "vazYMsviWu/+efWfWiD95ZHZZ/SUf10MAfWeJ8ADK8oa5SjLO41NE7ii0eVQhHqWBBXh4s0zMQor2F8J25Oh5g==",
-        "dependencies": {
-          "Microsoft.EntityFrameworkCore.Relational": "10.0.15"
         }
       },
       "Microsoft.AspNetCore.OpenApi": {
@@ -110,15 +50,12 @@
           "Newtonsoft.Json": "13.0.4"
         }
       },
-      "Microsoft.EntityFrameworkCore.SqlServer": {
-        "type": "Direct",
-        "requested": "[10.0.15, )",
-        "resolved": "10.0.15",
-        "contentHash": "qmeCoE17q6fetbYTXCYIUoyJku/omxxPhffGpJoeUsKCV2eljhb6v3nP/e64QjOe8aqKJwTudIV2VL0asUxhbw==",
+      "Azure.Communication.Email": {
+        "type": "Transitive",
+        "resolved": "1.1.0",
+        "contentHash": "yR0QWbrvM/RvOxrkFWaPqzltAiF/MGoVhjm++UkEpXvN00Brc/LevJXeg2BUVbIucoxx+kKW7HTAzGKspFh8Vg==",
         "dependencies": {
-          "Microsoft.Data.SqlClient": "6.1.7",
-          "Microsoft.EntityFrameworkCore.Relational": "10.0.15",
-          "System.Security.Cryptography.Pkcs": "10.0.13"
+          "Azure.Core": "1.49.0"
         }
       },
       "Azure.Core": {
@@ -131,6 +68,14 @@
           "Microsoft.Identity.Client.Extensions.Msal": "4.84.2",
           "System.ClientModel": "1.14.0",
           "System.Memory.Data": "10.0.9"
+        }
+      },
+      "Azure.Identity": {
+        "type": "Transitive",
+        "resolved": "1.21.0",
+        "contentHash": "GeFv8sGwRKvDKwI2WFy8r0mhmlxEVZg24Sit2NogTjiSO8RVjllWM65OT6e1sKjOvG8V74y7hAbaELUUPjZQSw==",
+        "dependencies": {
+          "Azure.Core": "1.53.0"
         }
       },
       "Azure.Monitor.OpenTelemetry.Exporter": {
@@ -161,6 +106,11 @@
           "System.IO.Hashing": "10.0.3"
         }
       },
+      "CsvHelper": {
+        "type": "Transitive",
+        "resolved": "33.1.0",
+        "contentHash": "kqfTOZGrn7NarNeXgjh86JcpTHUoeQDMB8t9NVa/ZtlSYiV1rxfRnQ49WaJsob4AiGrbK0XDzpyKkBwai4F8eg=="
+      },
       "Humanizer.Core": {
         "type": "Transitive",
         "resolved": "2.14.1",
@@ -175,6 +125,20 @@
           "Microsoft.Agents.Core": "1.9.205",
           "System.Configuration.ConfigurationManager": "10.0.13",
           "System.IdentityModel.Tokens.Jwt": "8.22.0"
+        }
+      },
+      "Microsoft.Agents.Authentication.Msal": {
+        "type": "Transitive",
+        "resolved": "1.9.205",
+        "contentHash": "aNQ9KdSGxlVZLs7FNN6DK5AuKXlmrHPSgQ5JpdoUt4SDsu9oU/YMTRn/AsaYfpddgrjxAip+K2FIio/PZ5dIwg==",
+        "dependencies": {
+          "Microsoft.Agents.Authentication": "1.9.205",
+          "Microsoft.Identity.Client": "4.90.0",
+          "Microsoft.Identity.Web.Certificateless": "4.3.0",
+          "Microsoft.IdentityModel.Abstractions": "8.22.0",
+          "Microsoft.IdentityModel.LoggingExtensions": "8.22.0",
+          "System.Configuration.ConfigurationManager": "10.0.13",
+          "System.Runtime.Caching": "10.0.13"
         }
       },
       "Microsoft.Agents.Builder": {
@@ -208,6 +172,17 @@
         "resolved": "1.9.205",
         "contentHash": "I5j5SPq535xzBbY0IRTVYPOvGkfQWF4Tt0e6tpKGOdGZpamskk7+mgqTi+MTmrpE+V7wIOOvTCwRfeJ4dTnEAQ=="
       },
+      "Microsoft.Agents.Hosting.AspNetCore": {
+        "type": "Transitive",
+        "resolved": "1.9.205",
+        "contentHash": "bajMSxxqAoPtETTKhXV5KnXQxbenwNNUKNvkfqUrskSfpy+QDXB2lCT98R0yt7XvA+EyOMPETpKJzaMjXVzfJQ==",
+        "dependencies": {
+          "Microsoft.Agents.Builder": "1.9.205",
+          "Microsoft.AspNetCore.Authentication.JwtBearer": "8.0.29",
+          "Microsoft.IdentityModel.Validators": "8.22.0",
+          "System.IdentityModel.Tokens.Jwt": "8.22.0"
+        }
+      },
       "Microsoft.Agents.Storage": {
         "type": "Transitive",
         "resolved": "1.9.205",
@@ -224,6 +199,14 @@
           "Azure.Storage.Blobs": "12.29.1",
           "Microsoft.Agents.Core": "1.9.205",
           "Microsoft.Bcl.AsyncInterfaces": "10.0.13"
+        }
+      },
+      "Microsoft.AspNetCore.Identity.EntityFrameworkCore": {
+        "type": "Transitive",
+        "resolved": "10.0.15",
+        "contentHash": "vazYMsviWu/+efWfWiD95ZHZZ/SUf10MAfWeJ8ADK8oa5SjLO41NE7ii0eVQhHqWBBXh4s0zMQor2F8J25Oh5g==",
+        "dependencies": {
+          "Microsoft.EntityFrameworkCore.Relational": "10.0.15"
         }
       },
       "Microsoft.Bcl.AsyncInterfaces": {
@@ -354,6 +337,16 @@
         "contentHash": "8rEj7IN4+cW1fXkENqCsHeqDrty3izIvWIw6YlXA3sYLPpie1S1MMAWrF3/QjPSI9AWL3sXT6tQqBeNeX6QWEw==",
         "dependencies": {
           "Microsoft.EntityFrameworkCore": "10.0.15"
+        }
+      },
+      "Microsoft.EntityFrameworkCore.SqlServer": {
+        "type": "Transitive",
+        "resolved": "10.0.15",
+        "contentHash": "qmeCoE17q6fetbYTXCYIUoyJku/omxxPhffGpJoeUsKCV2eljhb6v3nP/e64QjOe8aqKJwTudIV2VL0asUxhbw==",
+        "dependencies": {
+          "Microsoft.Data.SqlClient": "6.1.7",
+          "Microsoft.EntityFrameworkCore.Relational": "10.0.15",
+          "System.Security.Cryptography.Pkcs": "10.0.13"
         }
       },
       "Microsoft.Extensions.DependencyModel": {
@@ -659,8 +652,28 @@
         "resolved": "10.0.13",
         "contentHash": "aUSmC6cPjFLSE0rDTsmkR3wvUOnscqewebOaaELEToh12sNmoltZqT3f0C81mJ1zhxKjWco25soHTvYwsXCsUw=="
       },
+      "car.application": {
+        "type": "Project",
+        "dependencies": {
+          "Car.Domain": "[1.0.0, )"
+        }
+      },
       "car.domain": {
         "type": "Project"
+      },
+      "car.infrastructure": {
+        "type": "Project",
+        "dependencies": {
+          "Azure.Communication.Email": "[1.1.0, )",
+          "Azure.Identity": "[1.21.0, )",
+          "Car.Application": "[1.0.0, )",
+          "Car.Domain": "[1.0.0, )",
+          "CsvHelper": "[33.1.0, )",
+          "Microsoft.Agents.Authentication.Msal": "[1.9.205, )",
+          "Microsoft.Agents.Hosting.AspNetCore": "[1.9.205, )",
+          "Microsoft.AspNetCore.Identity.EntityFrameworkCore": "[10.0.15, )",
+          "Microsoft.EntityFrameworkCore.SqlServer": "[10.0.15, )"
+        }
       }
     }
   }

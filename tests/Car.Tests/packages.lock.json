@@ -1064,21 +1064,35 @@
       "car.api": {
         "type": "Project",
         "dependencies": {
-          "Azure.Communication.Email": "[1.1.0, )",
-          "Azure.Identity": "[1.21.0, )",
           "Azure.Monitor.OpenTelemetry.AspNetCore": "[1.6.0, )",
-          "Car.Domain": "[1.0.0, )",
-          "CsvHelper": "[33.1.0, )",
-          "Microsoft.Agents.Authentication.Msal": "[1.9.205, )",
-          "Microsoft.Agents.Hosting.AspNetCore": "[1.9.205, )",
+          "Car.Application": "[1.0.0, )",
+          "Car.Infrastructure": "[1.0.0, )",
           "Microsoft.AspNetCore.Authentication.JwtBearer": "[10.0.15, )",
-          "Microsoft.AspNetCore.Identity.EntityFrameworkCore": "[10.0.15, )",
-          "Microsoft.AspNetCore.OpenApi": "[10.0.15, )",
-          "Microsoft.EntityFrameworkCore.SqlServer": "[10.0.15, )"
+          "Microsoft.AspNetCore.OpenApi": "[10.0.15, )"
+        }
+      },
+      "car.application": {
+        "type": "Project",
+        "dependencies": {
+          "Car.Domain": "[1.0.0, )"
         }
       },
       "car.domain": {
         "type": "Project"
+      },
+      "car.infrastructure": {
+        "type": "Project",
+        "dependencies": {
+          "Azure.Communication.Email": "[1.1.0, )",
+          "Azure.Identity": "[1.21.0, )",
+          "Car.Application": "[1.0.0, )",
+          "Car.Domain": "[1.0.0, )",
+          "CsvHelper": "[33.1.0, )",
+          "Microsoft.Agents.Authentication.Msal": "[1.9.205, )",
+          "Microsoft.Agents.Hosting.AspNetCore": "[1.9.205, )",
+          "Microsoft.AspNetCore.Identity.EntityFrameworkCore": "[10.0.15, )",
+          "Microsoft.EntityFrameworkCore.SqlServer": "[10.0.15, )"
+        }
       }
     }
   }
