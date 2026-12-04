@@ -97,3 +97,9 @@ DESIGN-PHASE.html is the consolidated six-phase initial design with dynamic sub-
 ## New conversation prompt
 
 Read PROJECT-MEMORY.md in C:\Projects\hackathon\polaris-car and continue the authorised CAR implementation. Inspect actual files and Git status first. Work only on shafqatfarooque/polaris-car, create reviewable feature PRs with genuine times, finish required tests and disclose external-integration gaps. Do not mistake draft code for a fully verified application.
+
+## Latest continuation update
+
+SQL PolarisCar migration generated/applied and 20 seed snapshots imported. Random JWT signing key and Bootstrap:Password provisioned in User Secrets (not committed); bootstrap import handles Excel read sharing. Actual HTTPS JWT login succeeded; /api/v1/me, dashboard and list return200; anonymous existing and unknown API paths return401. 101 domain tests rerun and pass. Backend currently running https://localhost:7443 in exec session2244. Certificate valid but untrusted; user must run dotnet dev-certs https --trust and approve normal prompt. RUN-LOCAL.md explains private credential retrieval locally, startup and actual gaps.
+
+Implementation committed/pushed on feature/02-car-implementation, stacked on feature/01-foundation. No merges. JWT outbound claim mapping fixed; API catch-all protected. Implementation and migration now in Git, no longer untracked. Pending full role flow integration, browser tests, evidence cleanup/validation hardening, Teams SDK and approved external service configuration. Do not claim complete.
