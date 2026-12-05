@@ -120,3 +120,8 @@
     object-position: left;
   }
 }
+
+.recovery-alert { display: block; padding: 16px; margin: 16px 0; font-size: 14px; }
+.recovery-alert p { line-height: 1.6; margin: 8px 0 12px; }
+.recovery-alert .link { margin-left: 12px; }
+.recovery-alert strong { display: block; }

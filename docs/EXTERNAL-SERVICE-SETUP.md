@@ -37,3 +37,6 @@ Set `APPLICATIONINSIGHTS_CONNECTION_STRING` locally to the approved resource con
 ## Retry verification
 
 Outbox rows retry with exponential backoff, up to 8 attempts. Unconfigured services fail closed. After configuration, inspect unsent rows and provider diagnostics. Exhausted rows require an administrator to reset Attempts and NextAttemptAtUtc after checking the destination; do not reset SentAtUtc on delivered rows. Delivery is at least once; provider success followed by database failure may cause a retry.
+# Optional local Gmail testing
+
+An optional Development-only Gmail SMTP adapter is now available alongside ACS. Follow [Gmail local testing](GMAIL-LOCAL-TEST.md) to enter credentials privately using `scripts/configure-gmail.ps1`. Configuration leaves delivery disabled. No live Gmail send has been verified. Production email remains on the existing ACS path unless explicitly configured otherwise; Gmail test sends are rejected outside Development.

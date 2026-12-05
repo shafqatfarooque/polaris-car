@@ -210,3 +210,11 @@ footer small {
     display: none;
   }
 }
+
+.modal-detail::backdrop { background: #101c32a6; }
+.modal-detail { position: fixed; inset: 4vh 5vw; width: 90vw; z-index: 101; overflow-y: auto; margin: 0; max-height: 92vh; box-shadow: 0 24px 80px #0004; }
+@media (max-width: 600px) { .modal-detail { inset: 2vh 2vw; width: 96vw; max-height: 96vh; } }
+body:has(.modal-detail) { overflow: hidden; }
+
+.access-summary { margin-bottom: 20px; padding: 16px 20px; }
+.access-summary ul { margin: 8px 0 0; padding-left: 20px; color: #46546c; line-height: 1.6; }

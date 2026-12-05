@@ -1,3 +1,13 @@
+@font-face {
+  font-family: 'Inter';
+  src: url('/assets/fonts/InterVariable.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  --font-ui: 'Inter', 'Segoe UI', Arial, sans-serif;
+}
 * {
   box-sizing: border-box;
 }
@@ -5,11 +15,7 @@ body {
   margin: 0;
   background: #fff;
   color: #242832;
-  font:
-    16px/1.55 'Segoe UI Variable Text',
-    'Segoe UI',
-    Arial,
-    sans-serif;
+  font: 16px/1.55 var(--font-ui);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }

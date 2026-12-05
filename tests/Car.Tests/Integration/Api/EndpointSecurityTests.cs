@@ -68,6 +68,11 @@ public class EndpointSecurityTests
         }
         using var limited = await client.PostAsync("/auth/login", new StringContent("{}", Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        Assert.Equal("application/problem+json", limited.Content.Headers.ContentType?.MediaType);
+        Assert.NotNull(limited.Headers.RetryAfter);
+        var problem = System.Text.Json.JsonDocument.Parse(await limited.Content.ReadAsStringAsync());
+        Assert.Equal(429, problem.RootElement.GetProperty("status").GetInt32());
+        Assert.True(problem.RootElement.TryGetProperty("traceId", out _));
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health")).StatusCode);
     }
 
@@ -133,6 +138,41 @@ public class EndpointSecurityTests
             BaseAddress = new Uri("https://localhost")
         });
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/accounts")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(CarRoles.Owner)]
+    [InlineData(CarRoles.Approver)]
+    public async Task Only_initiators_can_create_requests(string role)
+    {
+        using var factory = new Factory();
+        using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        var jwt = new JwtSecurityToken("polaris-car", "polaris-car", [new Claim(ClaimTypes.NameIdentifier, "synthetic"), new Claim(ClaimTypes.Role, role)], DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow.AddMinutes(5), new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(Factory.Key)), SecurityAlgorithms.HmacSha256));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", new JwtSecurityTokenHandler { OutboundClaimTypeMap = new Dictionary<string, string>() }.WriteToken(jwt));
+        using var response = await client.PostAsync("/api/v1/cars", new StringContent("""{"title":"Synthetic test","description":"Test description","source":"Internal Audit","severity":"Medium","plant":"Plant 1"}""", Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+    [Fact]
+    public async Task Browser_session_is_private_and_cross_origin_mutation_denied()
+    {
+        using var factory = new Factory();
+        using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/auth/session")).StatusCode);
+        client.DefaultRequestHeaders.Add("Origin", "https://untrusted.example");
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync("/auth/logout", new StringContent("{}", Encoding.UTF8, "application/json"))).StatusCode);
+    }
+
+    [Fact]
+    public async Task Authentication_errors_include_safe_problem_details()
+    {
+        using var factory = new Factory();
+        using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        using var response = await client.GetAsync("/api/v1/cars");
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        using var problem = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal("Sign in to continue.", problem.RootElement.GetProperty("detail").GetString());
+        Assert.True(problem.RootElement.TryGetProperty("traceId", out _));
     }
 
 }

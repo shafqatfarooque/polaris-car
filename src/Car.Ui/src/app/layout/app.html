@@ -1,4 +1,4 @@
-﻿<div class="app-shell" [class.signed-out]="!api.user()">
+<div class="app-shell" [class.signed-out]="!api.user()">
   <svg class="icon-defs" aria-hidden="true">
     <defs>
       <symbol id="i-grid" viewBox="0 0 24 24">
@@ -68,17 +68,20 @@
             ];
             track item.name
           ) {
-            <button
-              [class.active]="activeNav() === item.name"
-              [attr.aria-current]="activeNav() === item.name ? 'page' : null"
-              (click)="api.user() ? navigate(item.name) : null"
-              [disabled]="!api.user()"
-            >
-              <svg class="icon"><use [attr.href]="'#i-' + item.icon" /></svg>{{ item.name }}
-              @if (item.name === 'Awaiting review' && statusCount('Verification')) {
-                <span class="nav-count">{{ statusCount('Verification') }}</span>
-              }
-            </button>
+            @if (canNavigate(item.name)) {
+              <button
+                [class.active]="activeNav() === item.name"
+                [attr.aria-current]="activeNav() === item.name ? 'page' : null"
+                (click)="api.user() ? navigate(item.name) : null"
+                [disabled]="!api.user()"
+              >
+                <svg class="icon"><use [attr.href]="'#i-' + item.icon" /></svg
+                >{{ viewLabel(item.name) }}
+                @if (item.name === 'Awaiting review' && statusCount('Verification')) {
+                  <span class="nav-count">{{ statusCount('Verification') }}</span>
+                }
+              </button>
+            }
           }
         }
       </nav>
@@ -102,10 +105,12 @@
     @if (api.user()) {
       <header class="topbar">
         <div>
-          <strong>{{ activeNav() }}</strong><span class="breadcrumb"> / Manufacturing quality</span>
+          <strong>{{ viewLabel(activeNav()) }}</strong><span class="breadcrumb">
+            / Manufacturing quality</span
+          >
         </div>
-        @if (api.user()) {
-          <form class="global-search" (ngSubmit)="page = 1; showGuide.set(false); load()">
+        @if (hasCarRole()) {
+          <form class="global-search" (ngSubmit)="searchRequests()">
             <svg class="icon"><use href="#i-search" /></svg
             ><input
               name="globalSearch"
@@ -127,19 +132,14 @@
       </header>
     }
     <main>
-      @if (error()) {
-        <div class="alert error" role="alert">
-          {{ error() }}
-          @if (selected(); as c) {
-            <button (click)="open(c.id)">Reload CAR</button>
-          }
-        </div>
+      @if (error() && api.user() && !creating() && !selected()) {
+        <ng-container [ngTemplateOutlet]="errorPanel" />
       }
-      @if (message()) {
+      @if (message() && api.user() && !creating() && !selected()) {
         <div class="alert success" role="status">{{ message() }}</div>
       }
-      @if (busy()) {
-        <p role="status" class="busy">Working…</p>
+      @if (busy() && api.user()) {
+        <p role="status" class="busy">Working...</p>
       }
       @if (!api.user()) {
         <div class="login-screen">
@@ -150,6 +150,15 @@
           </div>
           <section class="login">
             <h1>Sign in</h1>
+            @if (error()) {
+              <ng-container [ngTemplateOutlet]="errorPanel" />
+            }
+            @if (message()) {
+              <p class="alert success" role="status">{{ message() }}</p>
+            }
+            @if (restoring()) {
+              <p role="status">Checking your session...</p>
+            }
             <form #loginForm="ngForm" (ngSubmit)="login()">
               <label for="username">Email address</label
               ><input
@@ -181,7 +190,7 @@
                 ><input type="checkbox" name="demoCheck" [(ngModel)]="demoVerified" required /><span
                   >I'm not a robot</span
                 ><small>Offline check</small></label
-              ><button class="login-submit" [disabled]="loginForm.invalid || busy()">
+              ><button class="login-submit" [disabled]="loginForm.invalid || busy() || restoring()">
                 {{ busy() ? 'Signing in...' : 'Sign in' }}
               </button>
             </form>
@@ -189,7 +198,15 @@
         </div>
       } @else {
         @if (activeNav() === 'Accounts' && isAdmin()) {
-          <div class="page-heading"><h1>Accounts</h1></div>
+          <div class="page-heading"><h1>Account administration</h1></div>
+          <section class="panel access-summary" aria-label="Your account access">
+            <strong>{{ api.user()?.displayName }} · {{ roleLabel() }}</strong>
+            <ul>
+              @for (access of accessDetails(); track access) {
+                <li>{{ access }}</li>
+              }
+            </ul>
+          </section>
           <section class="panel">
             <h2>Create account</h2>
             <form #accountForm="ngForm" class="draft-form" (ngSubmit)="createAccount()">
@@ -258,309 +275,374 @@
         } @else {
           <div class="page-heading">
             <div>
-              <h1>{{ activeNav() }}</h1>
+              <h1>{{ viewLabel(activeNav()) }}</h1>
             </div>
-            <div class="heading-actions">
-              <button
-                class="secondary"
-                (click)="exportPage()"
-                [disabled]="busy() || !cars().length"
-              >
-                <svg class="icon"><use href="#i-export" /></svg>Export page
-              </button>
-              @if (canCreate()) {
-                <button (click)="newCar()"><span class="plus">+</span> New request</button>
-              }
-            </div>
-          </div>
-          @if (showGuide()) {
-            <section class="panel guide">
-              <div class="section-heading">
-                <h2>A clear path to resolution</h2>
-                <span class="badge">Workflow guide</span>
-              </div>
-              <p>
-                Create a Draft, assign an owner and approver, then open the request with a due date
-                today or later.
-              </p>
-              <div class="guide-steps">
-                @for (stage of statuses; track stage) {
-                  <span>{{ label(stage) }}</span>
+            @if (!showGuide()) {
+              <div class="heading-actions">
+                <button
+                  class="secondary"
+                  (click)="exportPage()"
+                  [disabled]="busy() || !cars().length"
+                >
+                  <svg class="icon"><use href="#i-export" /></svg>Export page
+                </button>
+                @if (canCreate()) {
+                  <button (click)="newCar()"><span class="plus">+</span> New request</button>
                 }
               </div>
-              <p>
-                The assigned owner records containment, root cause, and the corrective action plan.
-                An approver records verification and closes the request, or rejects it back to
-                corrective action with a reason. An approver can cancel any nonfinal request with a
-                reason.
-              </p>
-              <p>
-                Closed and Cancelled requests are final. Open any CAR to see its evidence and audit
-                timeline. Uploads allow 20 active files, up to 25 MiB each.
-              </p>
-            </section>
-          }
-          @if (summary(); as s) {
-            <section class="metrics" aria-label="Dashboard">
-              <div class="metric blue">
-                <span class="metric-icon"
-                  ><svg class="icon"><use href="#i-file" /></svg
-                ></span>
-                <div>
-                  <strong>{{ s.total }}</strong><span>Total requests</span>
-                </div>
-              </div>
-              <div class="metric purple">
-                <span class="metric-icon"
-                  ><svg class="icon"><use href="#i-grid" /></svg
-                ></span>
-                <div>
-                  <strong>{{ activeCount() }}</strong><span>Active requests</span>
-                </div>
-              </div>
-              <div class="metric green">
-                <span class="metric-icon"
-                  ><svg class="icon"><use href="#i-check" /></svg
-                ></span>
-                <div>
-                  <strong
-                    >{{ statusCount('Closed') }}<em>/{{ s.total }}</em></strong
-                  ><span>Verified &amp; closed</span>
-                </div>
-              </div>
-              <div class="metric amber">
-                <span class="metric-icon"
-                  ><svg class="icon"><use href="#i-clock" /></svg
-                ></span>
-                <div>
-                  <strong>{{ s.overdue }}</strong><span>Overdue requests</span>
-                </div>
-                <button class="metric-link" (click)="navigate('Overdue requests')">
-                  Needs attention
-                </button>
-              </div>
-            </section>
-            <section class="snapshot">
-              <div class="section-heading">
-                <h2>
-                  Workflow snapshot <small>{{ s.today | date: 'MMM d, yyyy' }}</small>
-                </h2>
-                <button class="link" (click)="navigate('All requests')">View all requests</button>
-              </div>
-              <div class="snapshot-grid">
-                @for (
-                  stage of [
-                    'Open',
-                    'Containment',
-                    'RootCauseAnalysis',
-                    'CorrectiveAction',
-                    'Verification',
-                  ];
-                  track stage
-                ) {
-                  <button class="snapshot-card" (click)="filterStatus(stage)">
-                    <div>
-                      <strong>{{ label(stage) }}</strong><b>{{ statusCount(stage) }}</b>
-                    </div>
-                    <div class="track">
-                      <span [style.width.%]="(statusCount(stage) / s.total) * 100"></span>
-                    </div>
+            }
+          </div>
+          @if (activeNav() === 'Dashboard') {
+            <section class="report-summary" aria-label="Role-based dashboard summary">
+              @if (summary()) {
+                @for (card of dashboardCards(); track card.action; let first = $first) {
+                  <button class="report-stat" [class.report-stat-primary]="first" (click)="openDashboardCard(card.action)">
+                    <span class="report-stat-heading">{{ card.label }}<svg class="icon"><use [attr.href]="'#i-' + card.icon" /></svg></span>
+                    <strong>{{ card.value }}</strong>
+                    <span class="report-stat-note">{{ card.note }} <span aria-hidden="true">&rarr;</span></span>
                   </button>
                 }
+              } @else { <p class="task-intro" role="status">Loading your dashboard summary...</p> }
+            </section>
+
+            <div class="dashboard-workspace">
+              <section class="panel task-panel" aria-label="Your next actions">
+                <div class="section-heading">
+                  <div>
+                    <p class="eyebrow">YOUR WORK QUEUE</p>
+                    <h2>
+                      Needs your action <span class="badge">{{ queueTotal() }}</span>
+                    </h2>
+                  </div>
+                  <button class="link" (click)="viewQueue()">View queue &rarr;</button>
+                </div>
+                <p class="task-intro">
+                  {{
+                    canReview()
+                      ? 'Review completed work and decide the next step.'
+                      : canCreate()
+                        ? 'Finish your drafts and submit them to the right people.'
+                        : 'Continue investigation and corrective actions assigned to you.'
+                  }}
+                </p>
+                @for (c of workQueue(); track c.id) {
+                  <article class="task-row">
+                    <div class="task-content">
+                      <span class="task-meta"
+                        >{{ c.number }}
+                        <span class="badge" [attr.data-status]="c.status">{{
+                          label(c.status)
+                        }}</span></span
+                      >
+                      <h3>{{ c.title }}</h3>
+                      <p>
+                        {{ nextTask(c) }} &middot;
+                        {{
+                          c.dueDate
+                            ? 'Due ' + (c.dueDate | date: 'MMM d, yyyy')
+                            : 'Set a due date before submitting'
+                        }}
+                      </p>
+                    </div>
+                    <button class="secondary" (click)="open(c.id)">
+                      {{
+                        c.status === 'Draft'
+                          ? 'Continue draft'
+                          : c.status === 'Verification'
+                            ? 'Review'
+                            : 'Continue work'
+                      }}
+                    </button>
+                  </article>
+                } @empty {
+                  <div class="queue-empty">
+                    <strong>You’re up to date</strong>
+                    <p>No requests currently need your action.</p>
+                    @if (canCreate()) {
+                      <button (click)="newCar()">Create a request</button>
+                    }
+                  </div>
+                }
+              </section>
+              <aside class="panel task-panel workspace-help">
+                <p class="eyebrow">{{ roleLabel() }} WORKSPACE</p>
+                <h2>Your next step</h2>
+                <p>
+                  {{
+                    canReview()
+                      ? 'Check requests awaiting verification. Review evidence and record your decision.'
+                      : canCreate()
+                        ? 'Report an issue with a clear description, then assign an owner and approver.'
+                        : 'Open an assigned request, record your findings and attach evidence as you progress.'
+                  }}
+                </p>
+                <button class="secondary" (click)="navigate('Workflow guide')">
+                  How the workflow works &rarr;
+                </button>
+                <div class="workspace-note">
+                  <strong>Keep the record complete</strong>
+                  <p>Saved work, evidence and status changes stay with the CAR’s audit history.</p>
+                </div>
+              </aside>
+            </div>
+            <section class="panel task-panel recent-panel" aria-label="Recent requests">
+              <div class="section-heading">
+                <h2>Recently created</h2>
+                <button class="link" (click)="navigate('All requests')">
+                  {{ viewLabel('All requests') }} &rarr;
+                </button>
+              </div>
+              @for (c of cars(); track c.id) {
+                <button class="recent-request" (click)="open(c.id)">
+                  <span
+                    ><strong>{{ c.number }}</strong> {{ c.title }}</span
+                  ><span class="badge" [attr.data-status]="c.status">{{ label(c.status) }}</span>
+                </button>
+              } @empty {
+                <p class="task-intro">No requests yet. New requests will appear here.</p>
+              }
+            </section>
+          }
+          @if (showGuide()) {
+            <section class="workflow-reference" aria-label="Workflow reference">
+              <div class="guide-heading">
+                <h2>From issue to verified resolution</h2>
+                <p>
+                  Each stage has an accountable role and required information. Open a request to see
+                  the actions available to you.
+                </p>
+              </div>
+              <ol class="workflow-reference-steps">
+                @for (step of workflowSteps; track step.title; let i = $index) {
+                  <li class="panel workflow-reference-step">
+                    <span class="step-number">{{ i + 1 }}</span>
+                    <div>
+                      <div class="step-heading">
+                        <h3>{{ step.title }}</h3>
+                        <span class="badge">{{ step.role }}</span>
+                      </div>
+                      <p class="step-status">{{ step.status }}</p>
+                      <p>{{ step.fields }}</p>
+                      <p class="step-completion">{{ step.done }}</p>
+                    </div>
+                  </li>
+                }
+              </ol>
+              <div class="reference-notes">
+                <section class="panel task-panel">
+                  <h3>Evidence and history</h3>
+                  <p>
+                    Upload up to 20 files per CAR, 20 MB each. Open the request to download evidence
+                    or inspect its audit timeline. Final requests are read-only.
+                  </p>
+                </section>
+                <section class="panel task-panel">
+                  <h3>Returns, cancellation and ownership</h3>
+                  <p>
+                    Approvers can return a request for correction or cancel it with a reason. They
+                    can reassign an open CAR to another owner. Closed and Cancelled are final
+                    states.
+                  </p>
+                </section>
               </div>
             </section>
           }
-          <section class="panel register" id="car-register">
-            <div class="section-heading">
-              <div>
-                <h2>
-                  {{
-                    activeNav() === 'Dashboard'
-                      ? 'All corrective action requests'
-                      : activeNav() === 'Workflow guide'
-                        ? 'CAR register'
-                        : activeNav()
-                  }}
-                </h2>
+          @if (!showGuide() && activeNav() !== 'Dashboard') {
+            <section class="panel register" id="car-register">
+              <div class="section-heading">
+                <div>
+                  <h2>
+                    {{ activeNav() === 'Dashboard' ? 'Recent requests' : viewLabel(activeNav()) }}
+                  </h2>
+                </div>
+                <div class="register-actions">
+                  <button
+                    class="secondary"
+                    (click)="showFilters.set(!showFilters())"
+                    [attr.aria-expanded]="showFilters()"
+                  >
+                    Filters
+                    @if (filter.status || filter.severity || filter.owner || filter.overdue) {
+                      <span class="filter-dot"></span>
+                    }</button
+                  ><button
+                    class="secondary"
+                    (click)="refresh()"
+                    [disabled]="busy()"
+                    aria-label="Refresh register"
+                  >
+                    &#8635;
+                  </button>
+                </div>
               </div>
-              <div class="register-actions">
-                <button
-                  class="secondary"
-                  (click)="showFilters.set(!showFilters())"
-                  [attr.aria-expanded]="showFilters()"
+              <form [hidden]="!showFilters()" class="filters" (ngSubmit)="page = 1; load()">
+                <label
+                  >Search<input
+                    name="search"
+                    [(ngModel)]="filter.search"
+                    placeholder="Number, title, part"
+                /></label>
+                <label
+                  >Status<select name="status" [(ngModel)]="filter.status">
+                    <option value="">All</option>
+                    @for (s of statuses; track s) {
+                      <option [value]="s">{{ label(s) }}</option>
+                    }
+                  </select></label
                 >
-                  Filters
-                  @if (filter.status || filter.severity || filter.owner || filter.overdue) {
-                    <span class="filter-dot"></span>
-                  }</button
-                ><button
-                  class="secondary"
-                  (click)="refresh()"
-                  [disabled]="busy()"
-                  aria-label="Refresh register"
+                <label
+                  >Severity<select name="severity" [(ngModel)]="filter.severity">
+                    <option value="">All</option>
+                    @for (s of severities; track s) {
+                      <option>{{ s }}</option>
+                    }
+                  </select></label
                 >
-                  &#8635;
-                </button>
-              </div>
-            </div>
-            <form [hidden]="!showFilters()" class="filters" (ngSubmit)="page = 1; load()">
-              <label
-                >Search<input
-                  name="search"
-                  [(ngModel)]="filter.search"
-                  placeholder="Number, title, part"
-              /></label>
-              <label
-                >Status<select name="status" [(ngModel)]="filter.status">
-                  <option value="">All</option>
-                  @for (s of statuses; track s) {
-                    <option [value]="s">{{ label(s) }}</option>
-                  }
-                </select></label
-              >
-              <label
-                >Severity<select name="severity" [(ngModel)]="filter.severity">
-                  <option value="">All</option>
-                  @for (s of severities; track s) {
-                    <option>{{ s }}</option>
-                  }
-                </select></label
-              >
-              <label
-                >Plant<select name="plant" [(ngModel)]="filter.plant">
-                  <option value="">All plants</option>
-                  <option>Acme Rockets - Plant 1</option>
-                  <option>Acme Rockets - Plant 2</option>
-                </select></label
-              >
-              <label
-                >Owner<select name="owner" [(ngModel)]="filter.owner">
-                  <option value="">All owners</option>
-                  @for (p of owners(); track p.id) {
-                    <option [value]="p.id">{{ p.displayName }}</option>
-                  }
-                </select></label
-              >
-              <label
-                >Due<select name="overdue" [(ngModel)]="filter.overdue">
-                  <option value="">All</option>
-                  <option value="true">Overdue only</option>
-                </select></label
-              >
-              <label
-                >Sort<select name="sort" [(ngModel)]="filter.sort">
-                  <option value="created">Newest</option>
-                  <option value="due">Due date</option>
-                </select></label
-              ><button class="secondary" [disabled]="busy()">Apply</button>
-            </form>
-            <div class="table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Request / issue</th>
-                    <th>Severity</th>
-                    <th>Status</th>
-                    <th>Owner</th>
-                    <th>Due</th>
-                    <th>Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (c of cars(); track c.id) {
+                <label
+                  >Plant<select name="plant" [(ngModel)]="filter.plant">
+                    <option value="">All plants</option>
+                    <option>Acme Rockets - Plant 1</option>
+                    <option>Acme Rockets - Plant 2</option>
+                  </select></label
+                >
+                <label
+                  >Owner<select name="owner" [(ngModel)]="filter.owner">
+                    <option value="">All owners</option>
+                    @for (p of owners(); track p.id) {
+                      <option [value]="p.id">{{ p.displayName }}</option>
+                    }
+                  </select></label
+                >
+                <label
+                  >Due<select name="overdue" [(ngModel)]="filter.overdue">
+                    <option value="">All</option>
+                    <option value="true">Overdue only</option>
+                  </select></label
+                >
+                <label
+                  >Sort<select name="sort" [(ngModel)]="filter.sort">
+                    <option value="created">Newest</option>
+                    <option value="due">Due date</option>
+                  </select></label
+                ><button class="secondary" [disabled]="busy()">Apply</button>
+              </form>
+              <div class="table-scroll">
+                <table>
+                  <thead>
                     <tr>
-                      <td class="issue-cell">
-                        <strong>{{ c.number }}</strong><span class="issue-title">{{
-                          c.title
-                        }}</span>
-                      </td>
-                      <td>
-                        <span class="severity" [attr.data-severity]="c.severity">{{
-                          c.severity
-                        }}</span>
-                      </td>
-                      <td>
-                        <span class="badge" [attr.data-status]="c.status">{{
-                          label(c.status)
-                        }}</span>
-                      </td>
-                      <td>
-                        <span class="owner-cell"
-                          ><span class="mini-avatar">{{
-                            c.ownerId ? initials(name(c.ownerId)) : '&#8212;'
-                          }}</span
-                          >{{ name(c.ownerId) }}</span
-                        >
-                      </td>
-                      <td
-                        class="due-cell"
-                        [class.late]="
-                          c.dueDate && summary() && c.dueDate < summary()!.today && !final(c)
-                        "
-                      >
-                        {{ c.dueDate ? (c.dueDate | date: 'MMM d, yyyy') : 'Not assigned' }}
-                      </td>
-                      <td>
-                        <button
-                          class="view-button"
-                          (click)="open(c.id)"
-                          [attr.aria-label]="'View ' + c.number"
-                        >
-                          View
-                        </button>
-                      </td>
+                      <th>Request / issue</th>
+                      <th>Severity</th>
+                      <th>Status</th>
+                      <th>Owner</th>
+                      <th>Due</th>
+                      <th>Action</th>
                     </tr>
-                  } @empty {
-                    <tr>
-                      <td colspan="6">No CARs match these filters.</td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-            <div class="pagination">
-              <span class="page-size"
-                >Showing
-                <select
-                  aria-label="Items per page"
-                  [(ngModel)]="size"
-                  (ngModelChange)="page = 1; load()"
-                >
-                  <option [ngValue]="5">5</option>
-                  <option [ngValue]="10">10</option>
-                  <option [ngValue]="20">20</option>
-                </select>
-                per page <span class="muted">&middot; {{ total() }} requests</span></span
-              >
-              <div>
-                <button
-                  class="secondary"
-                  (click)="changePage(-1)"
-                  [disabled]="page === 1 || busy()"
-                >
-                  Previous
-                </button>
-                <span class="current-page">{{ page }}</span>
-                <button
-                  class="secondary"
-                  (click)="changePage(1)"
-                  [disabled]="page * size >= total() || busy()"
-                >
-                  Next
-                </button>
+                  </thead>
+                  <tbody>
+                    @for (c of cars(); track c.id) {
+                      <tr>
+                        <td class="issue-cell">
+                          <strong>{{ c.number }}</strong><span class="issue-title">{{
+                            c.title
+                          }}</span>
+                        </td>
+                        <td>
+                          <span class="severity" [attr.data-severity]="c.severity">{{
+                            c.severity
+                          }}</span>
+                        </td>
+                        <td>
+                          <span class="badge" [attr.data-status]="c.status">{{
+                            label(c.status)
+                          }}</span>
+                        </td>
+                        <td>
+                          <span class="owner-cell"
+                            ><span class="mini-avatar">{{
+                              c.ownerId ? initials(name(c.ownerId)) : '&#8212;'
+                            }}</span
+                            >{{ name(c.ownerId) }}</span
+                          >
+                        </td>
+                        <td
+                          class="due-cell"
+                          [class.late]="
+                            c.dueDate && summary() && c.dueDate < summary()!.today && !final(c)
+                          "
+                        >
+                          {{ c.dueDate ? (c.dueDate | date: 'MMM d, yyyy') : 'Not assigned' }}
+                        </td>
+                        <td>
+                          <button
+                            class="view-button"
+                            (click)="open(c.id)"
+                            [attr.aria-label]="'View ' + c.number"
+                          >
+                            View
+                          </button>
+                        </td>
+                      </tr>
+                    } @empty {
+                      <tr>
+                        <td colspan="6">No CARs match these filters.</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
               </div>
-            </div>
-          </section>
+              <div class="pagination">
+                <span class="page-size"
+                  >Showing
+                  <select
+                    aria-label="Items per page"
+                    [(ngModel)]="size"
+                    (ngModelChange)="page = 1; load()"
+                  >
+                    <option [ngValue]="5">5</option>
+                    <option [ngValue]="10">10</option>
+                    <option [ngValue]="20">20</option>
+                  </select>
+                  per page <span class="muted">&middot; {{ total() }} requests</span></span
+                >
+                <div>
+                  <button
+                    class="secondary"
+                    (click)="changePage(-1)"
+                    [disabled]="page === 1 || busy()"
+                  >
+                    Previous
+                  </button>
+                  <span class="current-page">{{ page }}</span>
+                  <button
+                    class="secondary"
+                    (click)="changePage(1)"
+                    [disabled]="page * size >= total() || busy()"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            </section>
+          }
           @if (creating() || selected()) {
-            <section class="panel detail" id="car-detail">
+            <dialog
+              class="panel detail modal-detail"
+              id="car-detail"
+              aria-label="Corrective action request"
+              (cancel)="closeDetail()"
+            >
+              @if (error()) {
+                <ng-container [ngTemplateOutlet]="errorPanel" />
+              }
+              @if (message()) {
+                <div class="alert success" role="status">{{ message() }}</div>
+              }
               <div class="page-heading">
                 <div>
                   <p class="eyebrow">{{ selected()?.number || 'NEW REQUEST' }}</p>
                   <h2>{{ selected() ? label(selected()!.status) : 'Create a Draft' }}</h2>
                 </div>
-                <button class="ghost dark" (click)="creating.set(false); selected.set(null)">
-                  Close detail
-                </button>
+                <button class="ghost dark" (click)="closeDetail()">Close detail</button>
               </div>
               @if (creating() || selected()?.canEditDraft) {
                 <form #draftForm="ngForm" (ngSubmit)="saveDraft()" class="draft-form">
@@ -638,7 +720,7 @@
                   <p class="long-text">{{ c.description }}</p>
                   <dl>
                     <dt>Plant / line</dt>
-                    <dd>{{ c.plant }} / {{ c.line || '—' }}</dd>
+                    <dd>{{ c.plant }} / {{ c.line || '&mdash;' }}</dd>
                     <dt>Source / severity</dt>
                     <dd>{{ c.source }} / {{ c.severity }}</dd>
                     <dt>Owner / approver</dt>
@@ -718,7 +800,8 @@
                   <div>
                     <h3>Evidence</h3>
                     <p class="hint">
-                      25 MB per file · 20 active files · validated content · private storage
+                      20 MB per file &middot; 20 active files &middot; validated content &middot;
+                      private storage
                     </p>
                     @if (c.canUpload) {
                       <label for="evidence">Add evidence</label
@@ -738,7 +821,7 @@
                       <article class="evidence">
                         <strong>{{ file.originalName }}</strong>
                         <p class="hint">
-                          {{ file.sizeBytes }} bytes · {{ name(file.uploadedBy) }} ·
+                          {{ file.sizeBytes }} bytes &middot; {{ name(file.uploadedBy) }} &middot;
                           {{ file.uploadedAtUtc | date: 'medium' }}
                         </p>
                         <button class="secondary" (click)="download(file)" [disabled]="busy()">
@@ -771,7 +854,9 @@
                   </button>
                 }
                 <h3>Audit timeline</h3>
-                <p class="hint">Read-only · newest first · server-recorded actor and time</p>
+                <p class="hint">
+                  Read-only &middot; newest first &middot; server-recorded actor and time
+                </p>
                 @for (entry of history(); track entry.id) {
                   <article class="history">
                     <strong
@@ -786,7 +871,8 @@
                       <p>{{ label(entry.fromStatus) }} &rarr; {{ label(entry.toStatus) }}</p>
                     }
                     <span class="hint">
-                      {{ entry.occurredAtUtc | date: 'medium' }} · {{ name(entry.actorId) }}</span
+                      {{ entry.occurredAtUtc | date: 'medium' }} &middot;
+                      {{ name(entry.actorId) }}</span
                     >
                     @if (entry.comment) {
                       <p class="long-text">{{ entry.comment }}</p>
@@ -807,10 +893,29 @@
                   </article>
                 }
               }
-            </section>
+            </dialog>
           }
         }
       }
     </main>
   </div>
 </div>
+
+<ng-template #errorPanel>
+  <div class="alert error recovery-alert" role="alert">
+    <strong>{{ errorTitle() || 'Check your information' }}</strong>
+    <p>{{ error() }}</p>
+    @if (recovery() === 'connection') {
+      <button class="secondary" (click)="checkConnection()" [disabled]="checkingConnection()">
+        {{ checkingConnection() ? 'Checking connection...' : 'Check connection' }}
+      </button>
+    }
+    @if (recovery() === 'reload' && selected(); as c) {
+      <p>Reloading replaces the open form with the latest saved version.</p>
+      <button class="secondary" (click)="open(c.id)" [disabled]="busy()">
+        Reload latest request
+      </button>
+    }
+    <button class="link" (click)="error.set('')">Dismiss</button>
+  </div>
+</ng-template>

@@ -12,19 +12,26 @@ namespace Car.Api.Controllers;
 public sealed class AttachmentsController(CarDb db, CarService service, IAttachmentStore store, TimeProvider clock) : ControllerBase
 {
     private Actor Actor => CarService.ActorOf(User);
+    private async Task<CorrectiveAction> Accessible(Guid id, CancellationToken ct)
+    {
+        var car = await service.Load(id, ct);
+        if (!Actor.Approves && !(Actor.Initiates && car.InitiatorId == Actor.Id) && !(Actor.Owns && car.OwnerId == Actor.Id))
+            throw new ApiFault(404, "CAR not found.");
+        return car;
+    }
     [HttpGet]
     public async Task<object> List(Guid id, CancellationToken ct)
     {
-        await service.Load(id, ct);
+        await Accessible(id, ct);
         return await db.Attachments.AsNoTracking().Where(a => a.CarId == id && a.DeletedAtUtc == null).OrderByDescending(a => a.UploadedAtUtc)
          .Select(a => new { a.Id, a.OriginalName, a.ContentType, a.SizeBytes, a.Sha256, a.UploadedBy, a.UploadedAtUtc, canRemove = Actor.Approves || a.UploadedBy == Actor.Id }).ToListAsync(ct);
     }
-    [HttpPost, RequestSizeLimit(27 * 1024 * 1024)]
+    [HttpPost, RequestSizeLimit(21 * 1024 * 1024), DisableFormValueModelBinding]
     public async Task<IActionResult> Upload(Guid id, CancellationToken ct)
     {
         // Serializable metadata transaction and forced CAR version change protect final-state/count races.
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-        var car = await service.Load(id, ct);
+        var car = await Accessible(id, ct);
         service.Version(car, Request.Headers.IfMatch.ToString().Trim('"'));
         if (!CarWorkflow.CanUpload(car, Actor))
             throw new ApiFault(403, "Only initiator, assigned owner or Approver can upload to a nonfinal CAR.");
@@ -78,6 +85,7 @@ public sealed class AttachmentsController(CarDb db, CarService service, IAttachm
     [HttpGet("{fileId:guid}")]
     public async Task<IActionResult> Download(Guid id, Guid fileId, CancellationToken ct)
     {
+        await Accessible(id, ct);
         var file = await db.Attachments.SingleOrDefaultAsync(a => a.Id == fileId && a.CarId == id && a.DeletedAtUtc == null, ct) ?? throw new ApiFault(404, "Evidence not found.");
         Response.Headers.XContentTypeOptions = "nosniff";
         return File(store.Open(file.StorageKey), file.ContentType, file.OriginalName);
@@ -85,7 +93,7 @@ public sealed class AttachmentsController(CarDb db, CarService service, IAttachm
     [HttpDelete("{fileId:guid}")]
     public async Task<IActionResult> Remove(Guid id, Guid fileId, CancellationToken ct)
     {
-        var car = await service.Load(id, ct);
+        var car = await Accessible(id, ct);
         service.Version(car, Request.Headers.IfMatch.ToString().Trim('"'));
         var file = await db.Attachments.SingleOrDefaultAsync(a => a.Id == fileId && a.CarId == id && a.DeletedAtUtc == null, ct) ?? throw new ApiFault(404, "Evidence not found.");
         if (!CarWorkflow.CanRemove(car, Actor, file.UploadedBy))

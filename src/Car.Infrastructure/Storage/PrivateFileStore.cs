@@ -37,7 +37,7 @@ public sealed class PrivateFileStore(IDataProtectionProvider protection, IConfig
                 {
                     size += count;
                     if (size > EvidenceRules.MaximumBytes)
-                        throw new InvalidDataException("File exceeds 25 MB.");
+                        throw new InvalidDataException("File exceeds 20 MB.");
                     hash.AppendData(buffer, 0, count);
                     var encrypted = Protector(key, index++).Protect(buffer.AsSpan(0, count).ToArray());
                     await Frame(output, encrypted, ct);

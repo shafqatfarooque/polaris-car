@@ -1,4 +1,6 @@
-﻿# Local startup
+# Local startup
+
+For a fresh teammate clone, follow [team setup and Copilot prompt](docs/TEAM-SETUP.md). It includes prerequisite installs, `scripts/setup-dev.ps1`, SQL setup, and separate HTTPS Angular/backend terminals. Local secrets and databases are not transferred by Git.
 
 Run from C:\Projects\hackathon\polaris-car:
 

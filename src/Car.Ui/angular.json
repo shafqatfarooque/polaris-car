@@ -99,7 +99,15 @@
               "buildTarget": "ui:build:development"
             }
           },
-          "defaultConfiguration": "development"
+          "defaultConfiguration": "development",
+          "options": {
+            "proxyConfig": "proxy.conf.json",
+            "ssl": true,
+            "sslCert": "../../.local/https/localhost.pem",
+            "sslKey": "../../.local/https/localhost.key",
+            "host": "localhost",
+            "port": 4200
+          }
         }
       }
     }

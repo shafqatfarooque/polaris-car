@@ -14,6 +14,13 @@ namespace Car.Api.Controllers;
 public sealed class CarsController(CarDb db, CarService service, UserManager<AppUser> users, TimeProvider clock) : ControllerBase
 {
     private Actor Actor => CarService.ActorOf(User);
+    private IQueryable<CorrectiveAction> VisibleCars() => Actor.Approves ? db.Cars :
+        db.Cars.Where(c => (Actor.Initiates && c.InitiatorId == Actor.Id) || (Actor.Owns && c.OwnerId == Actor.Id));
+    private async Task<CorrectiveAction> Accessible(Guid id, CancellationToken ct)
+    {
+        if (!await VisibleCars().AnyAsync(c => c.Id == id, ct)) throw new ApiFault(404, "CAR not found.");
+        return await service.Load(id, ct);
+    }
     [HttpGet("me")] public object Me() => new { Actor.Id, Actor.Roles };
     [HttpGet("users")]
     public async Task<object> UsersList()
@@ -34,11 +41,16 @@ public sealed class CarsController(CarDb db, CarService service, UserManager<App
         return result;
     }
     [HttpGet("cars")]
-    public async Task<object> List(string? status = null, string? severity = null, string? plant = null, string? owner = null, bool? overdue = null, string? search = null, string sort = "created", int page = 1, int size = 20, CancellationToken ct = default)
+    public async Task<object> List(string? status = null, string? severity = null, string? plant = null, string? owner = null, bool? overdue = null, bool? actionable = null, string? search = null, string sort = "created", int page = 1, int size = 20, CancellationToken ct = default)
     {
         page = Math.Max(1, page);
         size = Math.Clamp(size, 1, 100);
-        var q = db.Cars.AsNoTracking().AsQueryable();
+        var q = VisibleCars().AsNoTracking();
+        if (actionable == true)
+            q = q.Where(c =>
+                (Actor.Initiates && c.InitiatorId == Actor.Id && c.Status == CarStatus.Draft) ||
+                (Actor.Owns && c.OwnerId == Actor.Id && (c.Status == CarStatus.Open || c.Status == CarStatus.Containment || c.Status == CarStatus.RootCauseAnalysis || c.Status == CarStatus.CorrectiveAction)) ||
+                (Actor.Approves && c.Status == CarStatus.Verification));
         if (!string.IsNullOrWhiteSpace(status))
         {
             if (!Enum.TryParse<CarStatus>(status, out var s))
@@ -79,18 +91,18 @@ public sealed class CarsController(CarDb db, CarService service, UserManager<App
         var today = service.Today;
         return new
         {
-            total = await db.Cars.CountAsync(ct),
-            byStatus = await db.Cars.GroupBy(x => x.Status).Select(g => new { status = g.Key, count = g.Count() }).ToListAsync(ct),
-            bySeverity = await db.Cars.GroupBy(x => x.Severity).Select(g => new { severity = g.Key, count = g.Count() }).ToListAsync(ct),
-            overdue = await db.Cars.CountAsync(c => c.DueDate < today && c.Status != CarStatus.Closed && c.Status != CarStatus.Cancelled, ct),
+            total = await VisibleCars().CountAsync(ct),
+            byStatus = await VisibleCars().GroupBy(x => x.Status).Select(g => new { status = g.Key, count = g.Count() }).ToListAsync(ct),
+            bySeverity = await VisibleCars().GroupBy(x => x.Severity).Select(g => new { severity = g.Key, count = g.Count() }).ToListAsync(ct),
+            overdue = await VisibleCars().CountAsync(c => c.DueDate < today && c.Status != CarStatus.Closed && c.Status != CarStatus.Cancelled, ct),
             today
         };
     }
-    [HttpGet("cars/{id:guid}")] public async Task<object> Detail(Guid id, CancellationToken ct) => service.View(await service.Load(id, ct), Actor);
+    [HttpGet("cars/{id:guid}")] public async Task<object> Detail(Guid id, CancellationToken ct) => service.View(await Accessible(id, ct), Actor);
     [HttpGet("cars/{id:guid}/history")]
     public async Task<object> History(Guid id, CancellationToken ct)
     {
-        await service.Load(id, ct);
+        await Accessible(id, ct);
         return await db.History.AsNoTracking().Where(x => x.CarId == id).OrderByDescending(x => x.OccurredAtUtc).ToListAsync(ct);
     }
     [HttpPost("cars")]
@@ -139,7 +151,7 @@ public sealed class CarsController(CarDb db, CarService service, UserManager<App
     [HttpPut("cars/{id:guid}")]
     public async Task<object> Edit(Guid id, DraftInput input, CancellationToken ct)
     {
-        var car = await service.Load(id, ct);
+        var car = await Accessible(id, ct);
         service.Version(car, input.RowVersion);
         if (car.Status != CarStatus.Draft || Actor.Id != car.InitiatorId || !Actor.Initiates)
             throw new ApiFault(403, "Only the creator may edit a Draft.");
@@ -153,7 +165,7 @@ public sealed class CarsController(CarDb db, CarService service, UserManager<App
     [HttpPut("cars/{id:guid}/work")]
     public async Task<object> Work(Guid id, StageInput input, CancellationToken ct)
     {
-        var car = await service.Load(id, ct);
+        var car = await Accessible(id, ct);
         service.Version(car, input.RowVersion);
         if (!CarWorkflow.CanWork(car, Actor))
             throw new ApiFault(403, "Assigned owner required for investigation; Approver required for verification.");
@@ -177,7 +189,7 @@ public sealed class CarsController(CarDb db, CarService service, UserManager<App
     [HttpPost("cars/{id:guid}/transitions")]
     public async Task<object> Transition(Guid id, TransitionInput input, CancellationToken ct)
     {
-        var car = await service.Load(id, ct);
+        var car = await Accessible(id, ct);
         service.Version(car, input.RowVersion);
         var result = CarWorkflow.Check(car, input.ToStatus, Actor, service.Today, input.Comment);
         if (!result.Allowed)
@@ -205,7 +217,7 @@ public sealed class CarsController(CarDb db, CarService service, UserManager<App
     [HttpPost("cars/{id:guid}/reassign")]
     public async Task<object> Reassign(Guid id, ReassignInput input, CancellationToken ct)
     {
-        var car = await service.Load(id, ct);
+        var car = await Accessible(id, ct);
         service.Version(car, input.RowVersion);
         if (!Actor.Approves)
             throw new ApiFault(403, "Approver required.");
@@ -226,7 +238,7 @@ public sealed class CarsController(CarDb db, CarService service, UserManager<App
     [HttpPost("cars/{id:guid}/comments")]
     public async Task<object> Comment(Guid id, CommentInput input, CancellationToken ct)
     {
-        var car = await service.Load(id, ct);
+        var car = await Accessible(id, ct);
         service.Version(car, input.RowVersion);
         if (car.Final)
             throw new ApiFault(409, "Final CARs are read-only.");

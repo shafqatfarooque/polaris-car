@@ -25,6 +25,15 @@ public class WorkflowTests
     [InlineData(CarStatus.RootCauseAnalysis, CarStatus.CorrectiveAction)]
     [InlineData(CarStatus.CorrectiveAction, CarStatus.Verification)]
     public void US03_Unassigned_owner_denied(CarStatus from, CarStatus to) => Assert.Equal(403, CarWorkflow.Check(Complete(from), to, new("other", [CarRoles.Owner]), new(2026, 12, 4), null).Status);
+    [Fact]
+    public void Roles_do_not_grant_implicit_creation()
+    {
+        Assert.True(new Actor("initiator", [CarRoles.Initiator]).Initiates);
+        Assert.False(new Actor("owner", [CarRoles.Owner]).Initiates);
+        Assert.False(new Actor("approver", [CarRoles.Approver]).Initiates);
+        Assert.True(new Actor("owner", [CarRoles.Owner]).HasRole);
+        Assert.Equal(20L * 1024 * 1024, EvidenceRules.MaximumBytes);
+    }
     [Fact] public void US02_Only_creator_opens() => Assert.Equal(403, CarWorkflow.Check(Complete(CarStatus.Draft), CarStatus.Open, new("other", CarRoles.All), new(2026, 12, 4), null).Status);
     [Fact]
     public void US02_Today_allowed_yesterday_rejected()

@@ -12,8 +12,9 @@
 .sidebar {
   width: 248px;
   flex-shrink: 0;
-  background: #f8faff;
-  border-right: 1px solid #e3e7ee;
+  background: #102644;
+  color: #e4edfa;
+  border-right: 1px solid #1e3a5c;
   display: flex;
   flex-direction: column;
   position: sticky;
@@ -43,7 +44,7 @@
 .brand-suffix {
   font-size: 12px;
   letter-spacing: 1px;
-  color: #8791a2;
+  color: #a9c2df;
   align-self: end;
   margin-bottom: 4px;
 }
@@ -53,7 +54,7 @@
   gap: 9px;
   margin: 12px 15px 26px;
   padding: 10px;
-  background: #eef1f7;
+  background: #1b3658;
   border-radius: 7px;
   font-size: 12px;
 }
@@ -65,8 +66,8 @@
   display: block;
 }
 .workspace-icon {
-  color: #6c75b9;
-  background: #e1e5f2;
+  color: #bed8ff;
+  background: #2a4971;
   border-radius: 5px;
   padding: 4px 8px;
   font-size: 14px;
@@ -74,7 +75,7 @@
 .nav-caption {
   font-size: 12px;
   letter-spacing: 1.6px;
-  color: #69778b;
+  color: #9ab3d2;
   margin: 0 25px 10px;
 }
 nav {
@@ -84,7 +85,7 @@ nav button {
   width: 100%;
   justify-content: start;
   background: none;
-  color: #616a78;
+  color: #c0cee1;
   font-size: 14px;
   font-weight: 400;
   border-radius: 7px;
@@ -93,10 +94,10 @@ nav button {
   gap: 13px;
 }
 nav button.active {
-  background: white;
-  box-shadow: 0 1px 4px #2332510b;
-  border-color: #e0e5ed;
-  color: #2474f4;
+  background: #2467d2;
+  box-shadow: none;
+  border-color: #4385ed;
+  color: #fff;
 }
 .nav-count {
   font-size: 12px;
@@ -127,7 +128,7 @@ nav button.active {
 .profile {
   margin-top: auto;
   padding: 20px 15px;
-  border-top: 1px solid #e3e7ee;
+  border-top: 1px solid #294261;
   display: flex;
   gap: 10px;
   align-items: center;
@@ -138,7 +139,7 @@ nav button.active {
   font-size: 12px;
 }
 .profile small {
-  color: #65748b;
+  color: #a7bad3;
   font-size: 12px;
 }
 .avatar,
@@ -160,7 +161,7 @@ nav button.active {
   padding: 3px;
   margin-left: auto;
   background: none;
-  color: #8794a7;
+  color: #bed1e8;
 }
 .workspace-main {
   flex: 1;
@@ -213,4 +214,14 @@ nav button.active {
   margin-left: auto;
   color: #9aa3b3;
   font-size: 12px;
+}
+
+.sidebar .brand img { filter: brightness(0) invert(1); }
+.sidebar nav button:not(.active):hover { background: #1b3658; color: #fff; }
+.sidebar .avatar { background: #294c79; color: #e2edff; }
+.sidebar .nav-count { background: #345b94; color: #fff; }
+.sidebar .signout:hover { background: #294c79; color: #fff; }
+@media (max-width: 800px) {
+  .sidebar .profile { flex-direction: column; }
+  .sidebar .signout { display: inline-flex; margin-left: 0; width: 32px; height: 32px; }
 }

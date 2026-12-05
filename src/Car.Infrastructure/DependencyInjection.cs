@@ -21,6 +21,7 @@ public static class DependencyInjection
             dataProtection.ProtectKeysWithDpapi();
         services.AddSingleton<IAttachmentStore, PrivateFileStore>();
         services.AddScoped<INotificationSender, ConfiguredNotificationSender>();
+        services.AddScoped<GmailSmtpNotificationSender>();
         services.AddScoped<ITeamsNotificationSender, TeamsNotificationSender>();
         if (configuration.GetValue<bool>("Notifications:Teams:Enabled"))
             services.AddAgentCore<CloudAdapter>();

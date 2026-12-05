@@ -6,24 +6,30 @@ import { User, Person, Car, Evidence, History } from '../models/car.models';
 export class Api {
   private readonly http = inject(HttpClient);
   readonly user = signal<User | null>(null);
-  // Access tokens are held in memory only. Reload requires sign-in.
-  private token = '';
+  // Browser authentication uses a Secure, HttpOnly session cookie.
   private headers(extra: Record<string, string> = {}) {
-    return new HttpHeaders({ ...extra, Authorization: `Bearer ${this.token}` });
+    return new HttpHeaders(extra);
   }
   login(username: string, password: string) {
     return this.http
       .post<{ accessToken: string; user: User }>('/auth/login', { username, password })
       .pipe(
         tap((r) => {
-          this.token = r.accessToken;
           this.user.set(r.user);
         }),
       );
   }
+  restore() {
+    return this.http.get<{ user: User }>('/auth/session').pipe(tap((r) => this.user.set(r.user)));
+  }
   logout() {
-    this.token = '';
+    return this.http.post('/auth/logout', {}).pipe(tap(() => this.clearSession()));
+  }
+  clearSession() {
     this.user.set(null);
+  }
+  readiness() {
+    return this.http.get<{ status: string }>('/health/ready');
   }
   accounts() {
     return this.http.get<{ id: string; displayName: string; email: string; roles: string[] }[]>(

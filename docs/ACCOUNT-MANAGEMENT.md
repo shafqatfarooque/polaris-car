@@ -12,4 +12,18 @@ Administrator bootstrap/reset: set CAR_LOCAL_ACCOUNTS_JSON privately to a JSON o
 
 Verification: browser login passed for all four accounts; administrator created casey.demo@acme.test with Initiator role; business-role endpoint tests deny account list/create; anonymous access denied. No password hashes or security fields are exposed by account listing. User creation and role grant share a SQL transaction.
 
-Account editing, deletion, in-browser password resets and administrator grants are not exposed. Re-sign-in is required after a token expires. Live notifications remain dependent on approved resources.
+Account editing, deletion, in-browser password resets and administrator grants are not exposed. Browser sign-in survives refresh and expires after eight hours of inactivity; sign-out or account/security/role changes end the browser session. Live notifications remain dependent on approved resources.
+
+
+## Which account does what?
+
+| Account | Workspace | Forms and actions | Cannot do |
+| --- | --- | --- | --- |
+| Alex Morgan (`alex.morgan@acme.test`) | Initiator dashboard; My requests | Create CAR, edit own Draft, assign owner/approver, open Draft, track own requests and evidence | Investigate, approve/close, cancel/reassign, manage accounts |
+| Sam Taylor (`sam.taylor@acme.test`) | Owner dashboard; Assigned requests; My assignments | Record containment/root cause/corrective action on assigned CARs; submit for verification; evidence/history | Create CAR, edit another user's Draft, approve/close, cancel/reassign, manage accounts |
+| Jordan Lee (`jordan.lee@acme.test`) | Approver dashboard; All requests; Awaiting review | Verify, close, return for correction, cancel with reason, reassign owner, oversee evidence/history; owner-stage work when assigned | Create CAR without Initiator role, edit another user's Draft |
+| Administrator (`admin@acme.test`) | Account administration only | List users; create Initiator, Owner or Approver accounts | CAR dashboard, create/investigate/approve CARs, grant administrator through browser |
+
+Demo order: Alex creates and opens a CAR assigned to Sam/Jordan; Sam records investigation and sends it to Verification; Jordan verifies and closes or returns it. Admin is for user provisioning only. Named users do not own imported seed records, so a fresh named-user dashboard may be empty.
+
+The signed-in UI shows the role, scoped register label and a permissions summary. Local passwords stay in ignored access files. Verified all four account workspaces and create-button permissions through actual browser login.

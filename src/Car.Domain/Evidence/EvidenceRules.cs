@@ -6,7 +6,7 @@ namespace Car.Domain;
 
 public static class EvidenceRules
 {
-    public const long MaximumBytes = 25L * 1024 * 1024;
+    public const long MaximumBytes = 20L * 1024 * 1024;
     public const int MaximumFiles = 20;
     public static readonly IReadOnlyDictionary<string, string> Types = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
@@ -24,7 +24,7 @@ public static class EvidenceRules
     public static async Task<string> ValidateAsync(string fileName, long size, Stream content, CancellationToken ct = default)
     {
         if (size <= 0 || size > MaximumBytes)
-            throw new InvalidDataException("Files must be between 1 byte and 25 MB.");
+            throw new InvalidDataException("Files must be between 1 byte and 20 MB.");
         var ext = Path.GetExtension(fileName).ToLowerInvariant();
         if (!Types.TryGetValue(ext, out var type))
             throw new InvalidDataException("File type is not allowed.");

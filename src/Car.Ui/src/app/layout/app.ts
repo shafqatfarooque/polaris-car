@@ -1,23 +1,102 @@
-﻿import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { describeApiError } from '../core/http/api-error';
 import { HttpErrorResponse, HttpEventType } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { Api } from '../core/http/api';
 import { Car, Evidence, Person, History } from '../core/models/car.models';
 @Component({
   selector: 'app-root',
-  imports: [FormsModule, DatePipe],
+  imports: [FormsModule, DatePipe, NgTemplateOutlet],
   templateUrl: './app.html',
-  styleUrls: ['./shell.css', './dashboard.css', './app.css', './login.css'],
+  styleUrls: ['./shell.css', './dashboard.css', './app.css', './login.css', './workspace.css', './report.css'],
 })
 export class App {
   readonly api = inject(Api);
   readonly busy = signal(false);
   readonly error = signal('');
+  readonly errorTitle = signal('');
+  readonly recovery = signal<'connection' | 'reload' | 'none'>('none');
+  readonly checkingConnection = signal(false);
+  readonly restoring = signal(true);
   readonly message = signal('');
   readonly cars = signal<Car[]>([]);
   readonly total = signal(0);
+  readonly workQueue = signal<Car[]>([]);
+  readonly queueTotal = signal(0);
+  readonly workflowSteps = [
+    {
+      title: 'Create and submit',
+      role: 'Initiator',
+      status: 'Draft → Open',
+      fields:
+        'Describe the problem, plant, severity and source. Assign an owner, approver and due date.',
+      done: 'Save the Draft, then open it when required fields are complete.',
+    },
+    {
+      title: 'Contain the issue',
+      role: 'Assigned owner',
+      status: 'Open → Containment',
+      fields: 'Record the immediate action taken to prevent further impact.',
+      done: 'Save containment action before continuing to root cause analysis.',
+    },
+    {
+      title: 'Find the root cause',
+      role: 'Assigned owner',
+      status: 'Root Cause Analysis',
+      fields: 'Document why the issue happened and the investigation findings.',
+      done: 'Save the root cause before moving to corrective action.',
+    },
+    {
+      title: 'Implement the correction',
+      role: 'Assigned owner',
+      status: 'Corrective Action',
+      fields: 'Record the corrective action plan and attach supporting evidence.',
+      done: 'Save the action plan and send the CAR for verification.',
+    },
+    {
+      title: 'Verify the outcome',
+      role: 'Approver',
+      status: 'Verification → Closed',
+      fields: 'Review the investigation, actions and evidence. Record verification notes.',
+      done: 'Close if the result is acceptable, or return to corrective action with a reason.',
+    },
+  ];
+  dashboardCards() {
+    const summary = this.summary();
+    const count = (status: string) => summary?.byStatus.find(item => item.status === status)?.count ?? 0;
+    return [
+      { label: this.canReview() ? 'All requests' : this.canCreate() ? 'My requests' : 'Assigned requests', value: summary?.total ?? 0, note: this.canReview() ? 'Across your review workspace' : this.canCreate() ? 'Created by you' : 'Assigned to you', action: 'all', icon: 'file' },
+      { label: this.canReview() ? 'Awaiting verification' : this.canCreate() ? 'Drafts to submit' : 'Investigation in progress', value: this.canReview() ? count('Verification') : this.canCreate() ? count('Draft') : count('Open') + count('Containment') + count('RootCauseAnalysis') + count('CorrectiveAction'), note: 'Open your work queue', action: 'queue', icon: 'clock' },
+      { label: 'Verified and closed', value: count('Closed'), note: 'Completed requests', action: 'closed', icon: 'check' },
+      { label: 'Overdue requests', value: summary?.overdue ?? 0, note: 'Past due and still active', action: 'overdue', icon: 'clock' },
+    ];
+  }
+  openDashboardCard(action: string) {
+    if (action === 'queue') { this.viewQueue(); return; }
+    if (action === 'overdue') { this.navigate('Overdue requests'); return; }
+    this.navigate('All requests', action === 'closed' ? 'Closed' : '');
+  }
+  nextTask(c: Car) {
+    if (c.status === 'Draft') return 'Complete and submit';
+    if (c.status === 'Open') return 'Start containment';
+    if (c.status === 'Containment') return 'Record containment';
+    if (c.status === 'RootCauseAnalysis') return 'Record root cause';
+    if (c.status === 'CorrectiveAction') return 'Record corrective action';
+    if (c.status === 'Verification') return 'Review and verify';
+    return 'View request';
+  }
+  viewQueue() {
+    this.navigate(
+      this.canReview() ? 'Awaiting review' : this.canCreate() ? 'All requests' : 'My assignments',
+      this.canCreate() && !this.canReview() ? 'Draft' : '',
+    );
+  }
+  searchRequests() {
+    this.navigate('All requests', '', this.filter.search);
+  }
+
   readonly selected = signal<Car | null>(null);
   readonly people = signal<Person[]>([]);
   readonly evidence = signal<Evidence[]>([]);
@@ -80,8 +159,53 @@ export class App {
     return this.api.user()?.roles.includes('Account.Administrator') ?? false;
   }
   hasCarRole() {
-    return this.canCreate();
+    return (
+      this.api
+        .user()
+        ?.roles.some((r) => ['Car.Initiator', 'Car.Owner', 'Car.Approver'].includes(r)) ?? false
+    );
   }
+  canReview() {
+    return this.api.user()?.roles.includes('Car.Approver') ?? false;
+  }
+  canOwn() {
+    return this.api.user()?.roles.some((r) => ['Car.Owner', 'Car.Approver'].includes(r)) ?? false;
+  }
+  canNavigate(view: string) {
+    return view === 'Accounts'
+      ? this.isAdmin()
+      : this.hasCarRole() &&
+          (view !== 'Awaiting review' || this.canReview()) &&
+          (view !== 'My assignments' || this.canOwn());
+  }
+  constructor() {
+    this.api.restore().subscribe({
+      next: () => {
+        this.restoring.set(false);
+        this.startWorkspace();
+      },
+      error: (e) => {
+        this.restoring.set(false);
+        if (e.status !== 401) this.fail(e);
+      },
+    });
+  }
+  private startWorkspace() {
+    if (!this.hasCarRole()) {
+      if (this.isAdmin()) this.navigate('Accounts');
+      return;
+    }
+    this.activeNav.set('Dashboard');
+    this.api.users().subscribe({ next: (r) => this.people.set(r), error: (e) => this.fail(e) });
+    this.refresh();
+    const id = new URLSearchParams(location.search).get('car');
+    if (id) this.open(id);
+  }
+  closeDetail() {
+    this.creating.set(false);
+    this.selected.set(null);
+  }
+
   loadAccounts() {
     this.run(this.api.accounts(), (r) => this.accounts.set(r));
   }
@@ -112,9 +236,41 @@ export class App {
     return (
       this.api
         .user()
-        ?.roles.map((r) => r.replace('Car.', ''))
-        .join(' ? ') ?? ''
+        ?.roles.map((r) =>
+          r === 'Account.Administrator' ? 'Account administrator' : r.replace('Car.', ''),
+        )
+        .join(' / ') ?? ''
     );
+  }
+  viewLabel(view: string) {
+    if (view === 'Dashboard') return `${this.roleLabel()} dashboard`;
+    if (view === 'All requests' && !this.canReview())
+      return this.canCreate() ? 'My requests' : 'Assigned requests';
+    return view;
+  }
+  accessDetails() {
+    const access: string[] = [];
+    if (this.canCreate())
+      access.push(
+        'Create a CAR, edit your Draft and submit it to the assigned owner.',
+        'Track your own requests, upload evidence and view their history.',
+      );
+    if (this.api.user()?.roles.includes('Car.Owner'))
+      access.push(
+        'View assigned CARs and record containment, root cause and corrective action.',
+        'Send completed work for verification. You cannot create or close a CAR without the relevant role.',
+      );
+    if (this.canReview())
+      access.push(
+        'View all CARs, record verification and close or return requests for correction.',
+        'Cancel requests with a reason, reassign owners and manage evidence. Owner-stage work requires assignment.',
+      );
+    if (this.isAdmin())
+      access.push(
+        'Create and list user accounts with Initiator, Owner or Approver roles.',
+        'Account administrator access alone does not allow viewing or creating CARs, investigation or approval.',
+      );
+    return access;
   }
   statusCount(status: string) {
     return this.summary()?.byStatus.find((s) => s.status === status)?.count ?? 0;
@@ -127,7 +283,8 @@ export class App {
   completion() {
     return Math.round((this.statusCount('Closed') / Math.max(1, this.summary()?.total ?? 0)) * 100);
   }
-  navigate(view: string) {
+  navigate(view: string, status = '', search = '') {
+    if (!this.canNavigate(view)) return;
     this.activeNav.set(view);
     if (view === 'Accounts') {
       this.selected.set(null);
@@ -140,14 +297,18 @@ export class App {
     this.creating.set(false);
     this.page = 1;
     this.filter = {
-      status: '',
+      status,
       severity: '',
       plant: '',
       owner: '',
       overdue: '',
-      search: '',
+      search,
       sort: 'created',
     };
+    this.showFilters.set(false);
+    this.error.set('');
+    this.message.set('');
+    if (view === 'Workflow guide') return;
     if (view === 'My assignments') this.filter.owner = this.api.user()?.id ?? '';
     if (view === 'Awaiting review') this.filter.status = 'Verification';
     if (view === 'Overdue requests') this.filter.overdue = 'true';
@@ -190,13 +351,10 @@ export class App {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   goDetail() {
-    setTimeout(
-      () =>
-        document
-          .getElementById('car-detail')
-          ?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-      0,
-    );
+    setTimeout(() => {
+      const dialog = document.getElementById('car-detail');
+      if (dialog instanceof HTMLDialogElement && !dialog.open) dialog.showModal();
+    }, 0);
   }
   blank() {
     return {
@@ -227,36 +385,39 @@ export class App {
     return this.people().filter((p) => p.roles.includes('Car.Approver'));
   }
   canCreate() {
-    return this.api
-      .user()
-      ?.roles.some((r) => ['Car.Initiator', 'Car.Owner', 'Car.Approver'].includes(r));
+    return this.api.user()?.roles.includes('Car.Initiator');
   }
   login() {
     this.run(this.api.login(this.username, this.password), () => {
       this.password = '';
-      if (!this.hasCarRole()) {
-        if (this.isAdmin()) this.navigate('Accounts');
-        return;
-      }
-      this.activeNav.set('Dashboard');
-      this.api.users().subscribe({ next: (r) => this.people.set(r), error: (e) => this.fail(e) });
-      this.refresh();
-      const id = new URLSearchParams(location.search).get('car');
-      if (id) this.open(id);
+      this.startWorkspace();
     });
   }
   logout() {
-    this.api.logout();
-    this.selected.set(null);
-    this.summary.set(null);
-    this.cars.set([]);
-    this.error.set('');
-    this.password = '';
-    this.accounts.set([]);
-    this.accountInput.password = '';
+    this.run(this.api.logout(), () => {
+      this.selected.set(null);
+      this.summary.set(null);
+      this.cars.set([]);
+      this.error.set('');
+      this.password = '';
+      this.accounts.set([]);
+      this.accountInput.password = '';
+      this.workQueue.set([]);
+      this.queueTotal.set(0);
+      this.creating.set(false);
+      this.message.set('');
+    });
   }
   refresh() {
     this.load();
+    if (this.activeNav() === 'Dashboard')
+      this.api.list({ actionable: 'true', sort: 'due', page: 1, size: 5 }).subscribe({
+        next: (r) => {
+          this.workQueue.set(r.items);
+          this.queueTotal.set(r.total);
+        },
+        error: (e) => this.fail(e),
+      });
     this.api
       .dashboard()
       .subscribe({ next: (r) => this.summary.set(r), error: (e) => this.fail(e) });
@@ -308,6 +469,7 @@ export class App {
       .subscribe({ next: (r) => this.history.set(r), error: (e) => this.fail(e) });
   }
   newCar() {
+    if (!this.canCreate()) return;
     this.selected.set(null);
     this.creating.set(true);
     this.fields = this.blank();
@@ -396,8 +558,8 @@ export class App {
     const file = input.files?.[0];
     const c = this.selected();
     if (!file || !c) return;
-    if (file.size > 25 * 1024 * 1024) {
-      this.error.set('Maximum file size is 25 MB.');
+    if (file.size > 20 * 1024 * 1024) {
+      this.error.set('Maximum file size is 20 MB.');
       input.value = '';
       return;
     }
@@ -411,8 +573,8 @@ export class App {
         if (e.type === HttpEventType.Response) {
           this.busy.set(false);
           this.progress.set(null);
-          this.message.set('Evidence uploaded.');
           this.open(c.id);
+          this.message.set('Evidence uploaded.');
         }
       },
       error: (e) => {
@@ -460,20 +622,45 @@ export class App {
       error: (e) => this.fail(e),
     });
   }
+  checkConnection() {
+    if (this.checkingConnection()) return;
+    this.checkingConnection.set(true);
+    this.api.readiness().subscribe({
+      next: () => {
+        this.checkingConnection.set(false);
+        this.error.set('');
+        this.message.set(
+          'Service is available. You can continue. Check the latest request before retrying a save.',
+        );
+        if (!this.api.user())
+          this.api.restore().subscribe({
+            next: () => this.startWorkspace(),
+            error: (e) => {
+              if (e.status !== 401) this.fail(e);
+            },
+          });
+      },
+      error: (e) => {
+        this.checkingConnection.set(false);
+        this.fail(e);
+      },
+    });
+  }
   private fail(e: HttpErrorResponse) {
     this.busy.set(false);
-    if (e.status === 401) {
-      this.api.logout();
-      this.error.set('Sign in again. Credentials were invalid or the session expired.');
-      return;
+    const signingIn = !this.api.user();
+    const problem = describeApiError(e.status, e.error, signingIn);
+    if (e.status === 401 && !signingIn) {
+      this.api.clearSession();
+      this.selected.set(null);
+      this.creating.set(false);
+      this.cars.set([]);
+      this.workQueue.set([]);
+      this.accounts.set([]);
+      this.accountInput.password = '';
     }
-    this.error.set(
-      e.error?.errors
-        ? Object.values(e.error.errors).flat().join(' ')
-        : (e.error?.detail ??
-            (e.status === 0
-              ? 'Cannot reach the API. Check local HTTPS startup.'
-              : `Request failed (${e.status}).`)),
-    );
+    this.errorTitle.set(problem.title);
+    this.recovery.set(problem.recovery);
+    this.error.set(problem.message);
   }
 }

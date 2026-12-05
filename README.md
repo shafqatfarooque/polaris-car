@@ -1,5 +1,7 @@
 # Polaris CAR
 
+For a fresh teammate clone, follow [team setup and Copilot prompt](docs/TEAM-SETUP.md). It includes prerequisite installs, `scripts/setup-dev.ps1`, SQL setup, and separate HTTPS Angular/backend terminals. Local secrets and databases are not transferred by Git.
+
 Corrective Action Request management for the supplied CAR-in-a-Day use case. Angular 22, ASP.NET Core / EF Core 10, local SQL Server. Synthetic Acme Rockets data only. No hosted deployment.
 
 ## Open the existing local application
@@ -12,7 +14,7 @@ https://localhost:7443 serves both the frontend and backend. SQL Server is `.\SQ
 | Sam Taylor | sam.taylor@acme.test | Car.Owner |
 | Jordan Lee | jordan.lee@acme.test | Car.Approver |
 
-The private generated demo password is in `.local/NAMED-USER-ACCESS.txt` on this machine; it is ignored by Git. Accounts do not self-register or choose roles. Supplied initiator-a/owner-a/approver-a aliases remain for existing seed ownership. Owner includes Initiator capabilities; Approver includes Owner capabilities. Resource ownership and workflow checks still apply.
+The private generated demo password is in `.local/NAMED-USER-ACCESS.txt` on this machine; it is ignored by Git. Accounts do not self-register or choose roles. Supplied initiator-a/owner-a/approver-a aliases remain for existing seed ownership. Only Initiators create CARs. Owners work on assigned CARs. Approvers review and oversee CARs, and may perform owner work when assigned. Lists and dashboard totals are scoped to the signed-in role and record ownership.
 
 ## Prerequisites
 
@@ -32,7 +34,7 @@ $env:ASPNETCORE_ENVIRONMENT='Development'
 dotnet run --project src/Car.Api --no-launch-profile --urls https://localhost:7443
 ```
 
-The Angular production output is served from Car.Api/wwwroot. There is no separate frontend server required. API requests use JWTs held only in browser memory, so refreshing the page requires sign-in again.
+The Angular production output is served from Car.Api/wwwroot. There is no separate frontend server required. Browser requests use a Secure, HttpOnly session cookie with an eight-hour sliding inactivity timeout. Refreshing the page restores the session. JWT authentication remains available for API clients. Evidence uploads support up to 20 MiB (20,971,520 bytes) per file and 20 active files per CAR.
 
 ## First database setup and secrets
 
